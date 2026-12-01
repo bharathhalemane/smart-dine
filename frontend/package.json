@@ -1,0 +1,17 @@
+{
+  "name": "qrorder-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "dev:staff": "pnpm --filter @qr/staff dev",
+    "dev:customer": "pnpm --filter @qr/customer dev",
+    "dev:admin": "pnpm --filter @qr/admin dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
