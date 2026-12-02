@@ -23,6 +23,7 @@ public abstract class AbstractIntegrationTest{
         registry.add("spring.data.mongodb.uri", MONGO::getReplicaSetUrl);
         registry.add("app.payments.encryption-key", () -> "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
         registry.add("app.payouts.sweep-enabled", () -> false);
+        registry.add("app.daily-summary.sweep-enabled", () -> "false");
     }
 
     @MockitoBean

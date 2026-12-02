@@ -81,6 +81,9 @@ app:
       sweep-enabled: true
   payouts:
     sweep-enabled: true
+  daily-summary:
+    sweep-enabled: true
+    hour: 9
   rate-limit:
     enabled: ${APP_RATE_LIMIT_ENABLED:true}
     login-per-minute: 10

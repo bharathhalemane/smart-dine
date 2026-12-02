@@ -1,7 +1,7 @@
 package com.example.qrorder.digest.model;
 
-public class DailySummaryStatus {
-    
+public enum DailySummaryStatus {
+    SENDING, // claimed by one server
+    SENT,
+    SKIPPED  // nothing to report, or no active owner to send to
 }
-    
-    
