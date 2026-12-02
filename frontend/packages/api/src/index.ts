@@ -5,3 +5,15 @@ export type { FieldIssue, ProblemDetails } from "./errors";
 export type { Session, User } from "./types";
 export { authApi } from "./auth";
 export type { AuthApi } from "./auth";
+export { hotelsApi } from "./hotels";
+export type {
+    CreateHotelInput,
+    Hotel,
+    HotelRole,
+    HotelStatus,
+    HotelsApi,
+    MyHotel,
+    MyPermissions,
+    Permission,
+    UpdateHotelInput,
+} from "./hotels";

@@ -36,3 +36,6 @@ export function mockApi(routes: Record<string, Handler>) {
 }
 
 export const noSession: Reply = { status: 401, body: { code: "UNAUTHENTICATED", detail: "Not signed in" } };
+
+export const hotelA = { id: "h1", slug: "spice-garden", name: "Spice Garden", address: "12 MG Road", timezone: "Asia/Kolkata", currency: "INR", status: "ACTIVE", createdAt: "2026-11-01T10:00:00Z" };
+export const hotelB = { ...hotelA, id: "h2", slug: "cafe-blue", name: "Cafe Blue", address: null };
