@@ -60,7 +60,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
                 signal: opts.signal ?? null,
             });
         } catch (e) {
-            if (e instanceof DOMException && e.name === "AbortError") throw e;
+            if (e instanceof DOMException && e.name === "AbortError")throw e;
             throw new NetworkError(e);
         }
     }
@@ -107,8 +107,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
             response = await send(method, path, opts, true);
         }
         if(!response.ok) throw await toError(response);
-        if (response.status === 204) return undefined as T;
-        return (await response.json()) as T;
+        const text = response.status === 204 ? "" : await response.text();
+        return (text ? JSON.parse(text) : undefined) as T;
     }
 
     return {
@@ -143,8 +143,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
         async reachable(): Promise<boolean> {
             try {
-                await send("GET", "/api/v1/auth/me", {}, false);
-                return true;
+                const response = await send("GET", "/api/v1/auth/me", {}, false);
+                return response.ok || response.status === 401;
             } catch {
                 return false;
             }

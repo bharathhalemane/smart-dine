@@ -9,7 +9,8 @@ export function App() {
 
     useEffect(() => {
         let alive = true;
-        void api.reachable().then((ok) => alive && setBackend(ok ? "up" : "down"));
+        void api.reachable().then((ok) => alive && setBackend(ok ? "up" : "down"))
+            .catch(() => alive && setBackend("down"));
         return () => {
             alive = false;
         };
