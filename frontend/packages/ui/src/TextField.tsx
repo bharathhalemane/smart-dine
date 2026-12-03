@@ -36,7 +36,7 @@ export const TextField = ({ label, error, hint, revealable, type = "text", class
                         className="absolute inset-y-0 right-0 min-w-14 px-3 text-sm font-medium text-stone-600 hover:text-stone-900"
                         type="button"
                         onClick={() => setShown((s) => !s)}
-                        aria-label={shown ? "Hide Password" : "Show Password"}
+                        aria-label={shown ? "Hide Password" : "Show password"}
                     >{shown ? "Hide" : "Show"}</button>
                 )}
                 <div>

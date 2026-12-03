@@ -5,7 +5,9 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { AuthProvider } from "../auth/AuthContext";
-import { mockApi, noSession, session, user } from "./mockApi";
+import { hotelA, hotelB, mockApi, noSession, session, user } from "./mockApi";
+
+const twoHotels = { "GET /api/v1/hotels": { status: 200, body: [{ hotel: hotelA, roles: ["OWNER"] }, { hotel: hotelB, roles: ["WAITER"] }] } };
 
 function open(path: string) {
   return render(
@@ -28,6 +30,7 @@ describe("signed out", () => {
 
   it("signs in, remembers the page they wanted and shows their name", async () => {
     const api = mockApi({
+      ...twoHotels,
       "POST /api/v1/auth/refresh": noSession,
       "POST /api/v1/auth/login": { status: 200, body: session() },
     });
@@ -38,7 +41,7 @@ describe("signed out", () => {
     await ui.type(screen.getByLabelText("Password"), "correct-horse-battery");
     await ui.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByText("Hello, Asha")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your hotels" })).toBeInTheDocument();
     expect(api.calls.find((c) => c.key === "POST /api/v1/auth/login")?.body).toEqual({
       email: "asha@example.com",
       password: "correct-horse-battery",
@@ -180,7 +183,7 @@ describe("email links", () => {
     const ui = userEvent.setup();
     open("/reset-password?token=t0k");
 
-    await ui.type(await screen.findByLabelText("New password"), "brand-new-password");
+    await ui.type(await screen.findByLabelText("New Password"), "brand-new-password");
     await ui.type(screen.getByLabelText("Type it again"), "brand-new-password");
     await ui.click(screen.getByRole("button", { name: "Save new password" }));
 
@@ -197,7 +200,7 @@ describe("email links", () => {
     const ui = userEvent.setup();
     open("/reset-password?token=t0k");
 
-    await ui.type(await screen.findByLabelText("New password"), "brand-new-password");
+    await ui.type(await screen.findByLabelText("New Password"), "brand-new-password");
     await ui.type(screen.getByLabelText("Type it again"), "different-password");
     await ui.click(screen.getByRole("button", { name: "Save new password" }));
 
@@ -213,7 +216,7 @@ describe("email links", () => {
     const ui = userEvent.setup();
     open("/reset-password?token=old");
 
-    await ui.type(await screen.findByLabelText("New password"), "brand-new-password");
+    await ui.type(await screen.findByLabelText("New Password"), "brand-new-password");
     await ui.type(screen.getByLabelText("Type it again"), "brand-new-password");
     await ui.click(screen.getByRole("button", { name: "Save new password" }));
 
@@ -225,22 +228,23 @@ describe("email links", () => {
 
 describe("signed in", () => {
   it("a page reload restores the session from the refresh cookie", async () => {
-    const api = mockApi({ "POST /api/v1/auth/refresh": { status: 200, body: session() } });
+    const api = mockApi({ ...twoHotels, "POST /api/v1/auth/refresh": { status: 200, body: session() } });
     open("/");
 
-    expect(await screen.findByText("Hello, Asha")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your hotels" })).toBeInTheDocument();
     expect(api.count("POST /api/v1/auth/refresh")).toBe(1); // once, despite StrictMode
   });
 
   it("a signed-in user is moved away from the login screen", async () => {
-    mockApi({ "POST /api/v1/auth/refresh": { status: 200, body: session() } });
+    mockApi({ ...twoHotels, "POST /api/v1/auth/refresh": { status: 200, body: session() } });
     open("/login");
 
-    expect(await screen.findByText("Hello, Asha")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your hotels" })).toBeInTheDocument();
   });
 
   it("an unverified account sees a reminder and can resend", async () => {
     mockApi({
+      ...twoHotels,
       "POST /api/v1/auth/refresh": { status: 200, body: session({ ...user, emailVerified: false }) },
       "POST /api/v1/auth/resend-verification": { status: 202 },
     });
@@ -253,15 +257,16 @@ describe("signed in", () => {
   });
 
   it("a verified account sees no reminder", async () => {
-    mockApi({ "POST /api/v1/auth/refresh": { status: 200, body: session() } });
+    mockApi({ ...twoHotels, "POST /api/v1/auth/refresh": { status: 200, body: session() } });
     open("/");
 
-    await screen.findByText("Hello, Asha");
+    await screen.findByRole("heading", { name: "Your hotels" });
     expect(screen.queryByText(/Please confirm your email address/)).not.toBeInTheDocument();
   });
 
   it("signing out tells the server, clears the session and returns to login", async () => {
     const api = mockApi({
+      ...twoHotels,
       "POST /api/v1/auth/refresh": { status: 200, body: session() },
       "POST /api/v1/auth/logout": { status: 204 },
     });

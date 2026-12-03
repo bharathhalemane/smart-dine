@@ -26,7 +26,7 @@ export const ResetPassword = () => {
         setError(null);
         try {
             await auth.resetPassword(token, password);
-            navigate("/login", { replace: true, state: { notice: "your password was changed. sign in with the new one." } });
+            navigate("/login", { replace: true, state: { notice: "Your password was changed. sign in with the new one." } });
         } catch (err) {
             setError(err);
             setBusy(false);
@@ -49,7 +49,7 @@ export const ResetPassword = () => {
             <form onSubmit={submit} className="space-y-4" noValidate>
                 {error != null && (
                     <Alert tone="error">{describeError(error)}{" "}
-                    <Link to="/forgot-password" className="underline">Send me a new Link</Link>
+                    <Link to="/forgot-password" className="underline">Send me a new link</Link>
                     </Alert>
                 )}
                 <TextField 

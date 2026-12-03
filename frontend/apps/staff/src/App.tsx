@@ -10,25 +10,27 @@ import { Hotels } from "./pages/Hotels";
 import { HotelLayout } from "./hotel/HotelLayout";
 import { Overview } from "./hotel/Overview";
 import { Settings } from "./hotel/Settings";
-
-
+import { AcceptInvitation } from "./pages/AcceptInvitation";
+import { StaffPage } from "./staff/StaffPage";
 
 
 export function App() {
   return (
     <Routes>
       <Route element={<GuestOnly />}>
-        <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
       </Route>
+      <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/accept-invitation" element={ <AcceptInvitation />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/verify-email" element={<VerifyEmail/> } />
       <Route element={<RequireAuth/>}>
         <Route path="/" element={<Hotels />} />
         <Route path="/hotels/new" element={<CreateHotel />} />
         <Route path="/h/:hotelId" element={<HotelLayout/> }>
-          <Route index element={<Overview/> } />
+          <Route index element={<Overview />} />
+          <Route path="staff" element={<StaffPage />}/>
           <Route path="settings" element={<Settings />} />
         </Route>
       </Route>

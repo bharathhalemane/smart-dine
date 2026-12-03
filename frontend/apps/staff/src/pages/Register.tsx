@@ -51,7 +51,7 @@ export const Register = () => {
         <AuthLayout title="Create your account" subtitle="you can add your hotel after signing in.">
             <form onSubmit={submit} className="space-y-4" noValidate>
                 {error != null && !shortPassword && <Alert tone="error">{describeError(error)}</Alert>}
-                <TextField label="Your Name" autoComplete="name" required value={name} maxLength={100}
+                <TextField label="Your name" autoComplete="name" required value={name} maxLength={100}
                 onChange={(e) => setName(e.target.value)} error={fieldError(error, "name")}
                 />
                 <TextField label="Email" type="email" autoComplete="email" inputMode="email" required value={email}

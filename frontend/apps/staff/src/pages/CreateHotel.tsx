@@ -33,7 +33,7 @@ export const CreateHotel = () => {
                             <button type="button" className="mt-3 underline" onClick={() => void reloadUser()}>I have confirmed it</button>
                         </Alert>
                     ) : undefined}
-                ></HotelForm>
+                />
             </Card>
         </AppShell>
     );

@@ -26,12 +26,14 @@ export const ForgotPassword = () => {
     }
 
     if (sent) {
-        <AuthLayout title="Check your email">
-            <Alert tone="success">If an account exists for {email.trim()}, we have sent a link to choose a new password. It expires soon, so use it now.</Alert>
-            <p className="mt-6 text-sm">
-                <Link to="/login" className="inline-block py-2 text-brand-700 underline">Back to sign in</Link>
-            </p>
-        </AuthLayout>
+        return (
+            <AuthLayout title="Check your email">
+                <Alert tone="success">If an account exists for {email.trim()}, we have sent a link to choose a new password. It expires soon, so use it now.</Alert>
+                <p className="mt-6 text-sm">
+                    <Link to="/login" className="inline-block py-2 text-brand-700 underline">Back to sign in</Link>
+                </p>
+            </AuthLayout>
+        );
     }
 
     return (
@@ -50,7 +52,7 @@ export const ForgotPassword = () => {
                 <Button type="submit" block className="w-full" disabled={busy || !email}>{busy ? "Sending..." : "Send the link"}</Button>
             </form>
             <p className="mt-6 text-sm">
-                <Link to="/login" className="inline-block py-2 text-brand-700 underline">Back to sing in</Link>
+                <Link to="/login" className="inline-block py-2 text-brand-700 underline">Back to sign in</Link>
             </p>
         </AuthLayout>
     );

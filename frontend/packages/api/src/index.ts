@@ -17,3 +17,13 @@ export type {
     Permission,
     UpdateHotelInput,
 } from "./hotels";
+export { staffApi } from "./staff";
+export type {
+    Invitation,
+    InvitationAccepted,
+    InvitationPreview,
+    InvitationStatus,
+    PermissionSettings,
+    StaffApi,
+    StaffMember,
+} from "./staff";

@@ -46,7 +46,7 @@ export const HotelLayout = () => {
         setHotel: setEdited,
     };
 
-    const links = [{ to: ".", label: "Overview", end: true }, ...(value.isOwner ? [{ to: "settings", label: "Settings", end: false }] : [])];
+    const links = [{ to: ".", label: "Overview", end: true }, ...(value.can("MANAGE_STAFF") ? [{ to: "staff", label: "Staff", end: false }] : []) ,...(value.isOwner ? [{ to: "settings", label: "Settings", end: false }] : [])];
 
     return (
         <HotelContext.Provider value={value}>
@@ -54,7 +54,7 @@ export const HotelLayout = () => {
                 title={hotel.name}
                 actions={
                     <>
-                        <Link to="/" className="rounded-lg px-2 py-2 text-sm underline">Switch</Link>
+                        <Link to="/" className="rounded-lg px-2 py-2 text-sm">Switch</Link>
                         <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
                     </>
                 }
