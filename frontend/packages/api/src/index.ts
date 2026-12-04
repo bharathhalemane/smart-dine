@@ -27,3 +27,5 @@ export type {
     StaffApi,
     StaffMember,
 } from "./staff";
+export {tablesApi} from "./tables";
+export type {CreateTableInput, DiningTable, IssuedQr, QrStatus, TablesApi, UpdateTableInput} from "./tables"

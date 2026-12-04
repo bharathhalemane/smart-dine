@@ -26,19 +26,13 @@ export const buttonStyles = ({ variant = "primary", block, className } :{variant
     );
 }
 
-export function Button({ variant = "primary", block, className, type = "button", ...rest }: ButtonProps) {
-    return (
-        <button
-            type={type}
-            className={cn(
-                "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-base font-medium",
-                "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
-                "disabled:cursor-not-allowed disabled:opacity-50",
-                block && "w-full sm:w-auto",
-                variants[variant],
-                className,
-            )}
-            {...rest}
-        />
-    )
+export const Button = ({ variant = "primary", block, className, type = "button", ...rest }: ButtonProps) => {
+    return <button
+        type={type}
+        className={buttonStyles({
+            variant, ...(block !== undefined && { block }),
+            ...(className !== undefined && { className })
+        })}
+        {...rest}
+    />;    
 }

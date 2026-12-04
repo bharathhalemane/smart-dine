@@ -12,6 +12,9 @@ import { Overview } from "./hotel/Overview";
 import { Settings } from "./hotel/Settings";
 import { AcceptInvitation } from "./pages/AcceptInvitation";
 import { StaffPage } from "./staff/StaffPage";
+import { TablesPage } from "./tables/TablesPage";
+import { TableQrPage } from "./tables/TableQrPage";
+import { QrSheetPage } from "./tables/QrSheetPage";
 
 
 export function App() {
@@ -30,6 +33,9 @@ export function App() {
         <Route path="/hotels/new" element={<CreateHotel />} />
         <Route path="/h/:hotelId" element={<HotelLayout/> }>
           <Route index element={<Overview />} />
+          <Route path="tables" element={<TablesPage />} />
+          <Route path="tables/qr-sheet" element={<QrSheetPage />} />
+          <Route path="tables/:tableId" element={ <TableQrPage/>} />
           <Route path="staff" element={<StaffPage />}/>
           <Route path="settings" element={<Settings />} />
         </Route>

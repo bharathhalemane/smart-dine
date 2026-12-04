@@ -33,7 +33,7 @@ export const RoleChecklist = ({ roles, value, onChange, legend = "Roles", error 
                     return (
                         <label
                             key={role}
-                            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-stone-300 bg-white px-3 py-2 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50"
+                            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-stone-300 bg-white px-3 py-2 has-checked:border-brand-600 has-checked:bg-brand-50"
                         >
                             <input
                                 type="checkbox"

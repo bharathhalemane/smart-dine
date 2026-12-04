@@ -46,7 +46,15 @@ export const HotelLayout = () => {
         setHotel: setEdited,
     };
 
-    const links = [{ to: ".", label: "Overview", end: true }, ...(value.can("MANAGE_STAFF") ? [{ to: "staff", label: "Staff", end: false }] : []) ,...(value.isOwner ? [{ to: "settings", label: "Settings", end: false }] : [])];
+    const links = [
+        { to: ".", label: "Overview", end: true },
+        ...(value.can("MANAGE_TABLES") ? [
+            {to: "tables", label: "Tables", end: false}]:[]),
+        ...(value.can("MANAGE_STAFF") ? [
+            { to: "staff", label: "Staff", end: false }] : []),
+        ...(value.isOwner ? [
+            { to: "settings", label: "Settings", end: false }] : [])
+    ];
 
     return (
         <HotelContext.Provider value={value}>

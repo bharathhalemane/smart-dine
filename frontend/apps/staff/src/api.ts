@@ -1,4 +1,4 @@
-import { authApi, createApiClient, hotelsApi, staffApi } from "@qr/api";
+import { authApi, createApiClient, hotelsApi, staffApi, tablesApi } from "@qr/api";
 
 let signedOutListener: () => void = () => undefined;
 
@@ -11,3 +11,4 @@ export const api = createApiClient({ staffAuth: true, onSignedOut: () => signedO
 export const auth = authApi(api);
 export const hotels = hotelsApi(api);
 export const staff = staffApi(api)
+export const tables = tablesApi(api);

@@ -14,6 +14,7 @@ export interface RequestOptions {
     headers?: Record<string, string>;
     idempotencyKey?: string;
     signal?: AbortSignal;
+    asText?: boolean;
 }
 
 export function newIdempotencyKey(): string {
@@ -108,6 +109,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
         }
         if(!response.ok) throw await toError(response);
         const text = response.status === 204 ? "" : await response.text();
+        if (opts.asText) return text as T;
         return (text ? JSON.parse(text) : undefined) as T;
     }
 
@@ -144,7 +146,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
         async reachable(): Promise<boolean> {
             try {
                 const response = await send("GET", "/api/v1/auth/me", {}, false);
-                return response.ok || response.status === 401;
+                return true;
             } catch {
                 return false;
             }
