@@ -5,6 +5,7 @@ export type { FieldIssue, ProblemDetails } from "./errors";
 export type { Session, User } from "./types";
 export { authApi } from "./auth";
 export type { AuthApi } from "./auth";
+
 export { hotelsApi } from "./hotels";
 export type {
     CreateHotelInput,
@@ -17,6 +18,7 @@ export type {
     Permission,
     UpdateHotelInput,
 } from "./hotels";
+
 export { staffApi } from "./staff";
 export type {
     Invitation,
@@ -27,5 +29,28 @@ export type {
     StaffApi,
     StaffMember,
 } from "./staff";
+
 export {tablesApi} from "./tables";
-export type {CreateTableInput, DiningTable, IssuedQr, QrStatus, TablesApi, UpdateTableInput} from "./tables"
+export type {
+    CreateTableInput,
+    DiningTable,
+    IssuedQr,
+    QrStatus,
+    TablesApi,
+    UpdateTableInput
+} from "./tables";
+
+export { menuApi } from "./menu";
+export type {
+    AddOnGroup,
+    AddOnOption,
+    CreateCategoryInput,
+    CreateItemInput,
+    Diet,
+    MenuApi,
+    MenuCategory,
+    MenuItem,
+    MenuVariant,
+    UpdateCategoryInput,
+    UpdateItemInput
+} from "./menu";

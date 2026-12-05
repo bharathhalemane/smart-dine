@@ -1,7 +1,8 @@
 import { ApiError, type Hotel } from "@qr/api";
 import { AppShell, Button, cn } from "@qr/ui";
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useParams } from "react-router-dom"
+import { Link, NavLink, Outlet, useParams } from "react-router-dom";
+import { LayoutDashboard, QrCode, Settings, ToggleRight, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { hotels } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { FullScreenMessage } from "../components/FullScreenMessage";
@@ -47,13 +48,15 @@ export const HotelLayout = () => {
     };
 
     const links = [
-        { to: ".", label: "Overview", end: true },
+        { to: ".", label: "Overview", end: true, icon: LayoutDashboard },
+        ...(value.can("MANAGE_MENU") ? [{ to: "menu", label: "Menu", end: false, icon: UtensilsCrossed }] : []),
+        ...(value.can("TOGGLE_AVAILABILITY") ? [{to: "availability", label: "Availability", end: false, icon: ToggleRight}] : []),
         ...(value.can("MANAGE_TABLES") ? [
-            {to: "tables", label: "Tables", end: false}]:[]),
+            {to: "tables", label: "Tables", end: false, icon: QrCode}]:[]),
         ...(value.can("MANAGE_STAFF") ? [
-            { to: "staff", label: "Staff", end: false }] : []),
+            { to: "staff", label: "Staff", end: false, icon: Users }] : []),
         ...(value.isOwner ? [
-            { to: "settings", label: "Settings", end: false }] : [])
+            { to: "settings", label: "Settings", end: false, icon: Settings }] : [])
     ];
 
     return (
@@ -89,6 +92,7 @@ export const HotelLayout = () => {
                                         "inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium",
                                         isActive ? "border-brand-600 text-brand-700" : "border-transparent text-stone-600 hover:text-stone-900",
                                     )}>
+                                    <l.icon className="mr-1.5 size-4 aria-hidden"/>
                                     {l.label}
                                 </NavLink>
                             </li>

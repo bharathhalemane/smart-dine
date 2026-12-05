@@ -1,20 +1,32 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { GuestOnly, RequireAuth } from "./auth/guards";
+
 import { Register } from "./pages/Register";
 import { Login } from "./pages/Login";
+
 import { ForgotPassword } from "./pages/ForgotPassword";
 import { ResetPassword } from "./pages/ResetPassword";
+
 import { VerifyEmail } from "./pages/VerifyEmail";
+
 import { CreateHotel } from "./pages/CreateHotel";
 import { Hotels } from "./pages/Hotels";
 import { HotelLayout } from "./hotel/HotelLayout";
 import { Overview } from "./hotel/Overview";
 import { Settings } from "./hotel/Settings";
+
 import { AcceptInvitation } from "./pages/AcceptInvitation";
 import { StaffPage } from "./staff/StaffPage";
+
 import { TablesPage } from "./tables/TablesPage";
 import { TableQrPage } from "./tables/TableQrPage";
 import { QrSheetPage } from "./tables/QrSheetPage";
+
+
+import { MenuPage } from "./menu/MenuPage";
+import { AvailabilityPage } from "./menu/AvailabilityPage";
+import { ItemEditor } from "./menu/ItemEditor";
+
 
 
 export function App() {
@@ -26,13 +38,17 @@ export function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
       </Route>
       <Route path="/verify-email" element={<VerifyEmail />} />
-      <Route path="/accept-invitation" element={ <AcceptInvitation />} />
+      <Route path="/accept-invitation" element={ <AcceptInvitation />}/>
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<RequireAuth/>}>
         <Route path="/" element={<Hotels />} />
         <Route path="/hotels/new" element={<CreateHotel />} />
         <Route path="/h/:hotelId" element={<HotelLayout/> }>
           <Route index element={<Overview />} />
+          <Route path="menu" element={<MenuPage />} />
+          <Route path="menu/items/new" element={<ItemEditor />} />
+          <Route path="menu/items/:itemId" element={<ItemEditor />} />
+          <Route path="availability" element={ <AvailabilityPage />} />
           <Route path="tables" element={<TablesPage />} />
           <Route path="tables/qr-sheet" element={<QrSheetPage />} />
           <Route path="tables/:tableId" element={ <TableQrPage/>} />
