@@ -159,6 +159,16 @@ public class MediaService {
                 expired++;
             }
         }
+        var unusedCutoff = clock.instant().minus(Duration.ofHours(24));
+        for (MediaAsset asset : assets.findByStatusAndClaimedByIsNullAndCreatedAtBefore(MediaStatus.READY, unusedCutoff)) {
+            boolean marked = mongo.updateFirst(Query.query(Criteria.where("id").is(asset.getId())
+                            .and("status").is(MediaStatus.READY).and("claimedBy").is(null)),
+                    new Update().set("status", MediaStatus.DELETED), MediaAsset.class).getModifiedCount() == 1;
+            if (marked) {
+                deleteQuietly(asset.getObjectKey());
+                expired++;
+            }
+        }
         return expired;
     }
 

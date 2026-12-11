@@ -54,3 +54,21 @@ export type {
     UpdateCategoryInput,
     UpdateItemInput
 } from "./menu";
+
+export {
+    ALLOWED_IMAGE_TYPES, DEFAULT_MAX_IMAGE_BYTES,
+    mediaApi,
+    UploadError
+} from "./media";
+
+export type {
+    MediaApi, 
+    MediaAsset,
+    UploadTicket
+} from "./media";
+
+export type {
+    AddOnGroupInput,
+    AddOnOptionInput,
+    VariantInput
+} from "./menu";

@@ -1,7 +1,8 @@
-import { ApiError, NetworkError } from "@qr/api";
+import { ApiError, NetworkError, UploadError } from "@qr/api";
 
 export const describeError = (error: unknown): string => {
     if (error instanceof NetworkError) return error.message;
+    if (error instanceof UploadError) return error.message;
     if (error instanceof ApiError) {
         if (error.status === 429) return "Too many attempts. Please wait a few minutes and try again.";
         if (error.status >= 500) return "Something went wrong on our side. Please try again in a moment.";

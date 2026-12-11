@@ -27,7 +27,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
     const baseUrl = (options.baseUrl ?? "").replace(/\/$/, "");
     const staffAuth = options.staffAuth ?? true;
     const doFetch = options.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
-
+    
     let accessToken: string | null = null;
 
     let refreshing: Promise<Session | null> | null = null;

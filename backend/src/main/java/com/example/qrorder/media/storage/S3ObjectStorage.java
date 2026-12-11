@@ -6,7 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -23,7 +23,7 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequ
 
 /** Works with AWS S3, Cloudflare R2, MinIO and other S3-compatible stores. */
 @Component
-@ConditionalOnProperty(prefix = "app.media", name = "bucket")
+@ConditionalOnExpression("'${app.media.bucket:}'.trim().length() > 0")
 public class S3ObjectStorage implements ObjectStorage, DisposableBean {
 
     static {

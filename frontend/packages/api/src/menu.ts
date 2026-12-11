@@ -76,6 +76,26 @@ export interface UpdateItemInput {
     active?: boolean;
 }
 
+export interface VariantInput {
+    id?: string;
+    name: string;
+    priceDeltaMinor: number;
+}
+
+export interface AddOnOptionInput {
+    id?: string;
+    name: string;
+    priceMinor: number;
+}
+
+export interface AddOnGroupInput {
+    id?: string;
+    name: string;
+    minSelect: number;
+    maxSelect: number;
+    options: AddOnOptionInput[];
+}
+
 export const menuApi = (api: ApiClient) => {
     const base = (hotelId: string) => `/api/v1/hotels/${hotelId}/menu`;
     return {
@@ -93,6 +113,12 @@ export const menuApi = (api: ApiClient) => {
         createItem: (hotelId: string, input: CreateItemInput) => api.post<MenuItem>(`${base(hotelId)}/items`, { body: input }),
         updateItem: (hotelId: string, itemId: string, input: UpdateItemInput) => api.patch<MenuItem>(`${base(hotelId)}/items/${itemId}`, { body: input }),
         hideItem: (hotelId: string, itemId: string) => api.delete<void>(`${base(hotelId)}/items/${itemId}`),
+
+        setImage: (hotelId: string, itemId: string, assetId: string) => api.put<MenuItem>(`${base(hotelId)}/items/${itemId}/image`, { body: { assetId } }),
+        clearImage: (hotelId: string, itemId: string) => api.delete<MenuItem>(`${base(hotelId)}/items/${itemId}/image`),
+        replaceVariants: (hotelId: string, itemId: string, variants: VariantInput[]) => api.put<MenuItem>(`${base(hotelId)}/items/${itemId}/variants`, { body: { variants } }),
+        replaceAddOnGroups: (hotelId : string, itemId: string, groups: AddOnGroupInput[]) => api.put<MenuItem>(`${base(hotelId)}/items/${itemId}/add-on-groups`, {body: {groups}}),
+
         setAvailable: (hotelId: string, itemId: string, available: boolean) => api.put<MenuItem>(`${base(hotelId)}/items/${itemId}/availability`, { body: { available } }),
     };
 }

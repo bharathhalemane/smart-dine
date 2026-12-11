@@ -11,7 +11,7 @@ services:
     healthcheck:
       test: >
         mongosh --port 27017 --quiet --eval
-        "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]}).ok }"
+        "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
       interval: 5s
       timeout: 10s
       retries: 20
@@ -23,5 +23,46 @@ services:
       - "1025:1025"   # SMTP
       - "8025:8025"   # Web UI
 
+  minio:
+    image: docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z
+    command: [ "server", "/data", "--console-address", ":9001" ]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: [ "CMD", "mc", "ready", "local" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      default:
+        aliases:
+          - minio.localhost
+  app:
+    build:
+      context: ./backend
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      MONGODB_URI: "mongodb://mongo:27017/qrorder?replicaSet=rs0"
+      SPRING_MAIL_HOST: mailpit
+      APP_MEDIA_ENDPOINT: http://minio.localhost:9000
+    depends_on:
+      mongo:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
 volumes:
   mongo-data:
+  minio-data:

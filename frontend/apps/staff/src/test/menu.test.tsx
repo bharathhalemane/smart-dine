@@ -144,15 +144,15 @@ describe("menu overview", () => {
 });
 
 describe("item editor", () => {
-  it("adds an item with the price turned into paise, then returns to the menu", async () => {
-    const api = mockApi({ ...manager, ...data(), "POST /api/v1/hotels/h1/menu/items": { status: 201, body: tikka } });
+  it("adds an item with the price turned into paise, then opens it so a photo can be added", async () => {
+    const api = mockApi({ ...manager, ...data(), "POST /api/v1/hotels/h1/menu/items": { status: 201, body: tikka }, "GET /api/v1/hotels/h1/menu/items/i1": { status: 200, body: tikka } });
     const ui = userEvent.setup();
     open("/h/h1/menu/items/new?category=c2");
     await ui.type(await screen.findByLabelText("Item name"), "Butter Naan");
     await ui.type(screen.getByLabelText("Price (rupees)"), "45.5");
     await ui.selectOptions(screen.getByLabelText("Food type"), "VEG");
     await ui.click(screen.getByRole("button", { name: "Add item" }));
-    expect(await screen.findByRole("heading", { name: "Menu" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Photo" })).toBeInTheDocument();
     expect(api.calls.find((c) => c.key === "POST /api/v1/hotels/h1/menu/items")?.body).toEqual({ categoryId: "c2", name: "Butter Naan", priceMinor: 4550, diet: "VEG" });
   });
 

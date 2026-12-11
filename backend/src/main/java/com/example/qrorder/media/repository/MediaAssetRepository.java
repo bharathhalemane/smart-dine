@@ -14,4 +14,6 @@ public interface MediaAssetRepository extends MongoRepository<MediaAsset, String
     long countByHotelIdAndStatus(String hotelId, MediaStatus status);
 
     List<MediaAsset> findByStatusAndCreatedAtBefore(MediaStatus status, Instant before);
+
+    List<MediaAsset> findByStatusAndClaimedByIsNullAndCreatedAtBefore(MediaStatus status, Instant before);
 }

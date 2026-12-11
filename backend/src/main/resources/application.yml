@@ -39,10 +39,18 @@ management:
           enabled: false
 
 app:
+  media:
+    endpoint: ${APP_MEDIA_ENDPOINT:}
+    region: ${APP_MEDIA_REGION:us-east-1}
+    bucket: ${APP_MEDIA_BUCKET:}
+    access-key: ${APP_MEDIA_ACCESSKEY:}
+    secret-key: ${APP_MEDIA_SECRETKEY:}
+    public-base-url: ${APP_MEDIA_PUBLICBASEURL:}
+    path-style: ${APP_MEDIA_PATHSTYLE:false}
   security:
     content-security-policy: "default-src 'none'; frame-ancestors 'none'"
   cors:
-    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:9000}
   jwt:
     secret: ${APP_JWT_SECRET:}
     issuer: qr-order
@@ -98,7 +106,6 @@ app:
       key-id: ${APP_RAZORPAY_KEY_ID:}
       key-secret: ${APP_RAZORPAY_KEY_SECRET:}
       webhook-secret: ${APP_RAZORPAY_WEBHOOK_SECRET:}
-
 
 
 springdoc:
