@@ -145,11 +145,11 @@ class CustomerPaymentOptionsIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.upiId").value("asha@okbank"))
                 .andExpect(jsonPath("$.payeeName").value("Spice Garden"))
                 .andExpect(jsonPath("$.currency").value("INR"))
-                .andExpect(jsonPath("$.amountDueMinor").value(27236))
+                .andExpect(jsonPath("$.amountDueMinor").value(27118))
                 .andExpect(jsonPath("$.billComplete").value(true))
                 .andExpect(jsonPath("$.partialPaymentsAllowed").value(true))
                 .andExpect(jsonPath("$.upiLink")
-                        .value("upi://pay?pa=asha@okbank&pn=Spice%20Garden&am=272.36&cu=INR&tn=Table%20T1"));
+                        .value("upi://pay?pa=asha@okbank&pn=Spice%20Garden&am=271.18&cu=INR&tn=Table%20T1"));
     }
 
     @Test
@@ -175,7 +175,7 @@ class CustomerPaymentOptionsIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.upiId").doesNotExist())
                 .andExpect(jsonPath("$.payeeName").doesNotExist())
                 .andExpect(jsonPath("$.upiLink").doesNotExist())
-                .andExpect(jsonPath("$.amountDueMinor").value(27236));
+                .andExpect(jsonPath("$.amountDueMinor").value(27118));
 
         // UPI details stored but UPI switched off: still nothing is shown
         paymentSettings.save(new PaymentSettings(hotelId, List.of(PaymentMethod.CARD), "asha@okbank",
@@ -202,8 +202,8 @@ class CustomerPaymentOptionsIT extends AbstractIntegrationTest {
         mongo.updateFirst(new Query(), new Update().set("paidMinor", 10000L), Bill.class);
 
         options(anita)
-                .andExpect(jsonPath("$.amountDueMinor").value(17236))
+                .andExpect(jsonPath("$.amountDueMinor").value(17118))
                 .andExpect(jsonPath("$.upiLink")
-                        .value("upi://pay?pa=asha@okbank&pn=Spice%20Garden&am=172.36&cu=INR&tn=Table%20T1"));
+                        .value("upi://pay?pa=asha@okbank&pn=Spice%20Garden&am=171.18&cu=INR&tn=Table%20T1"));
     }
 }

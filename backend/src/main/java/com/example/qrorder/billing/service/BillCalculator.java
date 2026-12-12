@@ -1,6 +1,7 @@
 package com.example.qrorder.billing.service;
 
 import com.example.qrorder.billing.model.BillLine;
+import com.example.qrorder.billing.model.BillLineType;
 import com.example.qrorder.ordering.model.Order;
 import com.example.qrorder.ordering.model.OrderLine;
 import com.example.qrorder.ordering.model.OrderOption;
@@ -28,6 +29,7 @@ final class BillCalculator {
     static Computed compute(List<Order> orders, boolean payFirst) {
         List<BillLine> lines = new ArrayList<>();
         long subtotal = 0;
+        Order feeOrder = null;
         long platformFee = 0;
         int billed = 0;
         int inProgress = 0;
@@ -55,12 +57,26 @@ final class BillCalculator {
                     subtotal += line.lineTotalMinor();
                 }
             }
-            if (feeIsDue && order.getPlatformFeeMinor() > 0) {
-                long fee = order.getPlatformFeeMinor();
-                lines.add(new BillLine(order.getId(), order.getCustomerLabel(), "Platform fee", null, List.of(),
-                        1, fee, fee, null, com.example.qrorder.billing.model.BillLineType.PLATFORM_FEE));
-                platformFee += fee;
+
+            if (feeIsDue && feeOrder == null && order.hasPlatformFeeSnapshot()) {
+                feeOrder = order;
+                platformFee = order.getPlatformFeeMinor();
             }
+        }
+        
+        if(feeOrder != null && platformFee > 0) {
+          lines.add(new BillLine(
+            feeOrder.getId(),
+            feeOrder.getCustomerLabel(),
+            "Platform fee",
+            null, 
+            List.of(),
+            1, 
+            platformFee,
+            platformFee,
+            null,
+            BillLineType.PLATFORM_FEE
+          ));
         }
         return new Computed(lines, subtotal, platformFee, billed, inProgress);
     }

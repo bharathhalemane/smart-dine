@@ -96,8 +96,8 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
     String hotelId;
     String soup;
     String anita;
-    String orderA; // Soup, 15000 + 118 fee, the older order
-    String orderB; // Lassi x2, 12000 + 118 fee
+    String orderA; // Soup, 15000 food; the older order
+    String orderB; // Lassi x2: 12000 food
     String sessionBase;
 
     @BeforeEach
@@ -289,7 +289,7 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
         String cashier = login("cashier@example.com");
         String manager = login("manager@example.com");
         List<Callable<String>> tasks = new ArrayList<>();
-        int[] amounts = {4539, 4539, 4539, 4539, 4539, 4541}; // 27236 total including both fees
+        int[] amounts = {4539, 4539, 4539, 4539, 4539, 4423}; // 27118 total: 27000 food + one 118 platform fee for the bill
         for (int i = 0; i < 6; i++) {
             String token = i % 2 == 0 ? cashier : manager;
             int amount = amounts[i];
@@ -303,7 +303,7 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
 
         assertThat(results.stream().filter(r -> r.startsWith("pay:")).toList()).containsOnly("pay:201");
         assertThat(results.stream().filter(r -> r.startsWith("release:")).toList()).containsOnly("release:200");
-        assertThat(paidOnBill()).isEqualTo(27236);
+        assertThat(paidOnBill()).isEqualTo(27118);
         assertThat(payments.count()).isEqualTo(6);
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.PENDING);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.PENDING);
@@ -334,7 +334,8 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
         OrderStatus a = statusOf(orderA);
         OrderStatus b = statusOf(orderB);
         if (a == OrderStatus.CANCELLED) {
-            // After cancelling the first order, the remaining 15118 covers the lassi order and its fee.
+        // After soup is cancelled, lassi remains: 12000 food + one 118 bill fee = 12118.
+        // The 15118 payment covers the remaining bill.
             assertThat(b).isEqualTo(pay == 201 ? OrderStatus.PENDING : OrderStatus.AWAITING_PAYMENT);
         } else {
             assertThat(a).isEqualTo(OrderStatus.PENDING);

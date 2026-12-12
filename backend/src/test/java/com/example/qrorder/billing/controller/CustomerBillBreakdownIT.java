@@ -142,10 +142,10 @@ class CustomerBillBreakdownIT extends AbstractIntegrationTest {
         mvc.perform(get("/api/v1/customer/bill").cookie(new Cookie("qr_customer", anita)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.subtotalMinor").value(27000))
-                .andExpect(jsonPath("$.platformFeeMinor").value(236))
+                .andExpect(jsonPath("$.platformFeeMinor").value(118))
                 .andExpect(jsonPath("$.serviceChargeMinor").value(2700))
                 .andExpect(jsonPath("$.taxMinor").value(1485))
-                .andExpect(jsonPath("$.totalMinor").value(31421));
+                .andExpect(jsonPath("$.totalMinor").value(31303));
 
         String sessionId = sessions.findAll().get(0).getId();
         mvc.perform(post("/api/v1/hotels/" + hotelId + "/sessions/" + sessionId + "/bill/discounts")
@@ -159,8 +159,8 @@ class CustomerBillBreakdownIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.discountMinor").value(2000))
                 .andExpect(jsonPath("$.serviceChargeMinor").value(2500))
                 .andExpect(jsonPath("$.taxMinor").value(1375))
-                .andExpect(jsonPath("$.platformFeeMinor").value(236))
-                .andExpect(jsonPath("$.totalMinor").value(29111))
+                .andExpect(jsonPath("$.platformFeeMinor").value(118))
+                .andExpect(jsonPath("$.totalMinor").value(28993))
                 .andExpect(jsonPath("$.taxName").value("GST"))
                 .andExpect(jsonPath("$.discounts.length()").value(1))
                 .andExpect(jsonPath("$.discounts[0].amountMinor").value(2000))

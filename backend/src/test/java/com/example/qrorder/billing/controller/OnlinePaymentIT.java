@@ -193,7 +193,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
 
         anita = newDiner();
         place(anita, soup, 1);
-        place(anita, lassi, 2); // food 27000 + platform fees 236 = 27236
+        place(anita, lassi, 2); // food 27000 + one bill fees 118= 27118
         mongo.updateMulti(new Query(), new Update().set("status", OrderStatus.DELIVERED), Order.class);
         sessionId = sessions.findAll().get(0).getId();
 
@@ -360,14 +360,14 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.provider").value("razorpay"))
                 .andExpect(jsonPath("$.providerOrderId").value("order_test_1"))
                 .andExpect(jsonPath("$.keyId").value(KEY_ID))
-                .andExpect(jsonPath("$.amountMinor").value(27236))
+                .andExpect(jsonPath("$.amountMinor").value(27118))
                 .andExpect(jsonPath("$.currency").value("INR"))
                 .andExpect(jsonPath("$.status").value("CREATED"));
 
         String expectedAuth = "Basic " + Base64.getEncoder()
                 .encodeToString((KEY_ID + ":" + KEY_SECRET).getBytes(StandardCharsets.UTF_8));
         assertThat(STUB_AUTH).containsExactly(expectedAuth);
-        assertThat(STUB_BODIES.get(0)).contains("27236").contains("INR");
+        assertThat(STUB_BODIES.get(0)).contains("27118").contains("INR");
         assertThat(attempts.count()).isEqualTo(1);
     }
 
@@ -376,9 +376,9 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         start(anita, nextKey(), "{\"amountMinor\":10000}")
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.amountMinor").value(10000));
 
-        start(anita, nextKey(), "{\"amountMinor\":27237}")
+        start(anita, nextKey(), "{\"amountMinor\":27119}")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("That is more than the amount due (272.36 INR)"));
+                .andExpect(jsonPath("$.detail").value("That is more than the amount due (271.18 INR)"));
         start(anita, nextKey(), "{\"amountMinor\":99}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("The smallest online payment is 1.00 INR"));
@@ -438,30 +438,30 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
 
     @Test
     void aSignedCaptureIsCountedOnTheBillOnce() throws Exception {
-        String attemptId = startOk(27236);
-        String body = event("payment.captured", orderIdOf(attemptId), "pay_1", 27236, "INR");
+        String attemptId = startOk(27118);
+        String body = event("payment.captured", orderIdOf(attemptId), "pay_1", 27118, "INR");
 
         signedWebhook(body).andExpect(status().isOk());
         signedWebhook(body).andExpect(status().isOk()); // the provider delivers again
 
-        assertThat(paidOnBill()).isEqualTo(27236);
+        assertThat(paidOnBill()).isEqualTo(27118);
         List<Payment> recorded = payments.findAll();
         assertThat(recorded).hasSize(1);
         assertThat(recorded.get(0).getMethod()).isEqualTo(PaymentMethod.ONLINE);
         assertThat(recorded.get(0).getReference()).isEqualTo("pay_1");
-        assertThat(recorded.get(0).getAmountMinor()).isEqualTo(27236);
+        assertThat(recorded.get(0).getAmountMinor()).isEqualTo(27118);
         assertThat(attempts.findById(attemptId).orElseThrow().getStatus()).isEqualTo(OnlinePaymentStatus.CAPTURED);
 
         mvc.perform(get("/api/v1/customer/payments/online/" + attemptId).cookie(new Cookie("qr_customer", anita)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CAPTURED"));
         call(get("/api/v1/hotels/" + hotelId + "/sessions/" + sessionId + "/bill"), "cashier@example.com", null)
-                .andExpect(jsonPath("$.paidMinor").value(27236)).andExpect(jsonPath("$.balanceMinor").value(0));
+                .andExpect(jsonPath("$.paidMinor").value(27118)).andExpect(jsonPath("$.balanceMinor").value(0));
     }
 
     @Test
     void aWebhookWithABadOrMissingSignatureIsRefusedAndChangesNothing() throws Exception {
-        String attemptId = startOk(27236);
-        String body = event("payment.captured", orderIdOf(attemptId), "pay_1", 27236, "INR");
+        String attemptId = startOk(27118);
+        String body = event("payment.captured", orderIdOf(attemptId), "pay_1", 27118, "INR");
 
         webhook(hookPath, body, sign(body, "some-other-secret")).andExpect(status().isUnauthorized());
         webhook(hookPath, body, null).andExpect(status().isUnauthorized());
@@ -469,7 +469,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         webhook("/api/v1/webhooks/razorpay/no-such-hook", body, sign(body, WEBHOOK_SECRET))
                 .andExpect(status().isNotFound());
         // a body altered after signing no longer matches
-        webhook(hookPath, body.replace("27236", "1"), sign(body, WEBHOOK_SECRET)).andExpect(status().isUnauthorized());
+        webhook(hookPath, body.replace("27118", "1"), sign(body, WEBHOOK_SECRET)).andExpect(status().isUnauthorized());
 
         assertThat(paidOnBill()).isZero();
         assertThat(payments.count()).isZero();
@@ -477,9 +477,9 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
 
     @Test
     void aPaymentFailedEventMarksTheAttemptFailed() throws Exception {
-        String attemptId = startOk(27236);
+        String attemptId = startOk(27118);
 
-        signedWebhook(event("payment.failed", orderIdOf(attemptId), "pay_9", 27236, "INR")).andExpect(status().isOk());
+        signedWebhook(event("payment.failed", orderIdOf(attemptId), "pay_9", 27118, "INR")).andExpect(status().isOk());
 
         assertThat(attempts.findById(attemptId).orElseThrow().getStatus()).isEqualTo(OnlinePaymentStatus.FAILED);
         assertThat(payments.count()).isZero();
@@ -501,7 +501,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         // 2. someone paid cash meanwhile, so the online payment would now be too much
         mongo.updateFirst(new Query(), new Update().set("paidMinor", 20000L), Bill.class);
         String tooMuch = startOk(7000); // still fits at this moment
-        mongo.updateFirst(new Query(), new Update().set("paidMinor", 25000L), Bill.class); // now only 2236 is due
+        mongo.updateFirst(new Query(), new Update().set("paidMinor", 25000L), Bill.class); // now only 2118 is due
         signedWebhook(event("payment.captured", orderIdOf(tooMuch), "pay_b", 7000, "INR")).andExpect(status().isOk());
 
         // 3. the table was cleared before the money arrived
@@ -543,8 +543,8 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
 
     @Test
     void theSameCaptureArrivingTwiceAtOnceIsCountedOnce() throws Exception {
-        String attemptId = startOk(27236);
-        String body = event("payment.captured", orderIdOf(attemptId), "pay_1", 27236, "INR");
+        String attemptId = startOk(27118);
+        String body = event("payment.captured", orderIdOf(attemptId), "pay_1", 27118, "INR");
         String signature = sign(body, WEBHOOK_SECRET);
 
         List<Callable<Integer>> tasks = new ArrayList<>();
@@ -571,13 +571,13 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         }
 
         assertThat(payments.count()).isEqualTo(1);
-        assertThat(paidOnBill()).isEqualTo(27236);
+        assertThat(paidOnBill()).isEqualTo(27118);
     }
 
     @Test
     void twelveCopiesOfTheSameCaptureAtOnceAreCountedOnce() throws Exception {
-        String attemptId = startOk(27236);
-        String body = event("payment.captured", orderIdOf(attemptId), "pay_many", 27236, "INR");
+        String attemptId = startOk(27118);
+        String body = event("payment.captured", orderIdOf(attemptId), "pay_many", 27118, "INR");
         String signature = sign(body, WEBHOOK_SECRET);
 
         ExecutorService pool = Executors.newFixedThreadPool(12);
@@ -600,7 +600,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         }
 
         assertThat(payments.count()).isEqualTo(1);
-        assertThat(paidOnBill()).isEqualTo(27236);
+        assertThat(paidOnBill()).isEqualTo(27118);
     }
 
     @RepeatedTest(5)
@@ -635,7 +635,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
             pool.shutdownNow();
         }
 
-        // 15000 + 20000 is more than the 27236 due, so exactly one of them can be counted
+        // 15000 + 20000 is more than the 27118 due, so exactly one of them can be counted
         assertThat(capture).as("a webhook is always acknowledged").isEqualTo(200);
         assertThat(cash).isIn(201, 409);
         OnlinePaymentStatus attempt = attempts.findById(attemptId).orElseThrow().getStatus();
@@ -647,7 +647,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
             assertThat(paidOnBill()).isEqualTo(15000);
             assertThat(attempt).isEqualTo(OnlinePaymentStatus.CAPTURED);
         }
-        assertThat(paidOnBill()).isLessThanOrEqualTo(27236);
+        assertThat(paidOnBill()).isLessThanOrEqualTo(27118);
     }
 
     @Test
@@ -685,14 +685,14 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Online payments are taken through the pay link, not recorded by staff"));
 
-        String attemptId = startOk(27236);
-        signedWebhook(event("payment.captured", orderIdOf(attemptId), "pay_1", 27236, "INR")).andExpect(status().isOk());
+        String attemptId = startOk(27118);
+        signedWebhook(event("payment.captured", orderIdOf(attemptId), "pay_1", 27118, "INR")).andExpect(status().isOk());
         String paymentId = payments.findAll().get(0).getId();
 
         call(post(base + "/payments/" + paymentId + "/void"), "manager@example.com", "{\"reason\":\"Changed my mind\"}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Online payments are refunded from the payment provider, not voided here"));
-        assertThat(paidOnBill()).isEqualTo(27236);
+        assertThat(paidOnBill()).isEqualTo(27118);
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.example.qrorder.billing.dto.GuestTotal;
 import com.example.qrorder.billing.model.Bill;
 import com.example.qrorder.billing.model.BillDiscount;
 import com.example.qrorder.billing.model.BillLine;
+import com.example.qrorder.billing.model.BillLineType;
 import com.example.qrorder.billing.model.BillSnapshot;
 import com.example.qrorder.billing.model.BillingSettings;
 import com.example.qrorder.billing.model.DiscountType;
@@ -238,7 +239,9 @@ public class BillService {
     private static BillResponse view(DiningSession session, Bill bill, boolean staff) {
         Map<String, Long> perGuest = new LinkedHashMap<>();
         for (BillLine line : bill.getLines()) {
-            perGuest.merge(line.customerLabel(), line.lineTotalMinor(), Long::sum);
+            if (line.type() == BillLineType.ITEM) {
+                perGuest.merge(line.customerLabel(), line.lineTotalMinor(), Long::sum);
+            }
         }
         List<GuestTotal> guests = new ArrayList<>();
         perGuest.forEach((label, total) -> guests.add(new GuestTotal(label, total)));

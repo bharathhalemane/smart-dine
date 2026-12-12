@@ -81,8 +81,8 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     String hotelId;
     String anita;
-    String orderA; // Soup, 15000 + 118 fee, the older order
-    String orderB; // Lassi x2, 12000 + 118 fee
+    String orderA; // Soup, 15000 the older order
+    String orderB; // Lassi 12000 food
     String sessionBase;
     int keyCounter;
 
@@ -208,7 +208,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     @Test
     void payingTheWholeBillReleasesEverythingOldestFirstAndRecordsWhoDidIt() throws Exception {
-        pay(27236);
+        pay(27118);
 
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.PENDING);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.PENDING);
@@ -230,7 +230,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.PENDING);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
 
-        pay(12118); // 27236 paid
+        pay(12000); // 27118 paid
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.PENDING);
     }
 

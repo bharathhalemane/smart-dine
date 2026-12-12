@@ -221,9 +221,9 @@ class PayBeforeFoodIT extends AbstractIntegrationTest {
         staffBill("cashier@example.com")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.subtotalMinor").value(27000))
-                .andExpect(jsonPath("$.platformFeeMinor").value(236))
-                .andExpect(jsonPath("$.totalMinor").value(27236))
-                .andExpect(jsonPath("$.balanceMinor").value(27236))
+                .andExpect(jsonPath("$.platformFeeMinor").value(118))
+                .andExpect(jsonPath("$.totalMinor").value(27118))
+                .andExpect(jsonPath("$.balanceMinor").value(27118))
                 .andExpect(jsonPath("$.ordersBilled").value(2))
                 .andExpect(jsonPath("$.ordersInProgress").value(0))
                 .andExpect(jsonPath("$.complete").value(true));

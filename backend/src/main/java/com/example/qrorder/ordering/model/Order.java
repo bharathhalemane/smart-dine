@@ -38,6 +38,7 @@ public class Order {
     private List<OrderLineReport> lineReports = new ArrayList<>();
     private long subtotalMinor;
     private long platformFeeMinor;
+    private boolean platformFeeSnapshotPresent;
     private String idempotencyKey;
     private String requestHash;
     private Instant createdAt;
@@ -52,19 +53,38 @@ public class Order {
 
     protected Order() {}
 
-    public Order(String hotelId, String diningSessionId, String tableId, String tableNumber,
-                 String customerSessionId, String customerLabel, String currency, List<OrderLine> lines,
-                 long subtotalMinor, Instant createdAt) {
+    public Order(
+            String hotelId,
+            String diningSessionId,
+            String tableId,
+            String tableNumber,
+            String customerSessionId,
+            String customerLabel,
+            String currency,
+            List<OrderLine> lines,
+            long subtotalMinor,
+            Instant createdAt) {
         this(hotelId, diningSessionId, tableId, tableNumber, customerSessionId, customerLabel, currency, lines,
                 subtotalMinor, null, null, createdAt);
     }
 
-    public Order(String hotelId, String diningSessionId, String tableId, String tableNumber,
-                 String customerSessionId, String customerLabel, String currency, List<OrderLine> lines,
-                 long subtotalMinor, String idempotencyKey, String requestHash, Instant createdAt, PaymentSource paymentSource) {
-        this(hotelId, diningSessionId, tableId, tableNumber, customerSessionId, customerLabel, currency, lines,
-                subtotalMinor, idempotencyKey, requestHash, createdAt, paymentSource, 0L);
-    }
+    public Order(String hotelId,
+                 String diningSessionId,
+                 String tableId,
+                 String tableNumber,
+                 String customerSessionId,
+                 String customerLabel,
+                 String currency,
+                 List<OrderLine> lines,
+                 long subtotalMinor,
+                 String idempotencyKey,
+                 String requestHash,
+                 Instant createdAt,
+                 PaymentSource paymentSource) {
+    this(hotelId, diningSessionId, tableId, tableNumber, customerSessionId, customerLabel, currency,
+            lines, subtotalMinor, idempotencyKey, requestHash, createdAt);
+    this.paymentSource = paymentSource;
+}
 
     public Order(String hotelId, String diningSessionId, String tableId, String tableNumber,
                  String customerSessionId, String customerLabel, String currency, List<OrderLine> lines,
@@ -74,6 +94,7 @@ public class Order {
                 subtotalMinor, idempotencyKey, requestHash, createdAt);
         this.paymentSource = paymentSource;
         this.platformFeeMinor = platformFeeMinor;
+        this.platformFeeSnapshotPresent = true;
     }
 
     public Order(String hotelId, String diningSessionId, String tableId, String tableNumber,
@@ -125,4 +146,8 @@ public class Order {
     public void holdForPayment() {
         this.status = OrderStatus.AWAITING_PAYMENT;
     }
+    
+    public boolean hasPlatformFeeSnapshot() {
+      return platformFeeSnapshotPresent || platformFeeMinor > 0;
+  }
 }

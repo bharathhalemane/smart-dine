@@ -122,8 +122,8 @@ class CustomerBillIT extends AbstractIntegrationTest {
 
     @Test
     void everyDinerAtTheTableSeesTheSameBillOnceFoodIsDelivered() throws Exception {
-        place(anita, soup, 1);   // 15000 + 118 platform fee
-        place(ravi, lassi, 2);   // 12000 + 118 platform fee
+        place(anita, soup, 1);   // 15000 food
+        place(ravi, lassi, 2);   // 12000 food
 
         bill(anita)
                 .andExpect(status().isOk())
@@ -139,15 +139,15 @@ class CustomerBillIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tableNumber").value("T1"))
                 .andExpect(jsonPath("$.currency").value("INR"))
-                .andExpect(jsonPath("$.lines.length()").value(4))
+                .andExpect(jsonPath("$.lines.length()").value(3))
                 .andExpect(jsonPath("$.subtotalMinor").value(27000))
-                .andExpect(jsonPath("$.platformFeeMinor").value(236))
-                .andExpect(jsonPath("$.totalMinor").value(27236))
+                .andExpect(jsonPath("$.platformFeeMinor").value(118))
+                .andExpect(jsonPath("$.totalMinor").value(27118))
                 .andExpect(jsonPath("$.complete").value(true))
                 .andExpect(jsonPath("$.guests[0].label").value("Guest 1"))
-                .andExpect(jsonPath("$.guests[0].subtotalMinor").value(15118))
+                .andExpect(jsonPath("$.guests[0].subtotalMinor").value(15000))
                 .andExpect(jsonPath("$.guests[1].label").value("Guest 2"))
-                .andExpect(jsonPath("$.guests[1].subtotalMinor").value(12118))
+                .andExpect(jsonPath("$.guests[1].subtotalMinor").value(12000))
                 .andReturn().getResponse().getContentAsString();
 
         bill(ravi)
