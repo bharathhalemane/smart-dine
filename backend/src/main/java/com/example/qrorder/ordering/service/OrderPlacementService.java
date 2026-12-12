@@ -35,15 +35,18 @@ public class OrderPlacementService {
     private final OrderPricingService pricing;
     private final OrderWriter writer;
     private final ObjectProvider<OrderAdmissionPolicy> admission;
+    private final OrderPlatformFeePolicy platformFees;
     private final Clock clock;
 
 
     public OrderPlacementService(OrderRepository orders, OrderPricingService pricing,OrderWriter writer,
-                                 ObjectProvider<OrderAdmissionPolicy> admission,Clock clock) {
+                                 ObjectProvider<OrderAdmissionPolicy> admission, OrderPlatformFeePolicy platformFees,
+                                 Clock clock) {
         this.orders = orders;
         this.pricing = pricing;
         this.writer = writer;
         this.admission = admission;
+        this.platformFees = platformFees;
         this.clock = clock;
     }
 
@@ -83,7 +86,8 @@ public class OrderPlacementService {
         PricedCart priced = pricing.price(customer, cart);
         Order order = new Order(customer.hotelId(), customer.diningSessionId(), customer.tableId(),
                 customer.tableNumber(), customer.customerSessionId(), customer.label(), priced.currency(),
-                priced.lines(), priced.subtotalMinor(), idempotencyKey, requestHash, clock.instant(), paymentSource);
+                priced.lines(), priced.subtotalMinor(), idempotencyKey, requestHash, clock.instant(), paymentSource,
+                platformFees.platformFeeMinor(customer.hotelId()));
         if (admission.orderedStream()
                 .anyMatch(policy -> policy.initialStatus(customer.hotelId()) == OrderStatus.AWAITING_PAYMENT)) {
             order.holdForPayment();

@@ -19,6 +19,7 @@ public class BillingSettings {
     private int taxRateBps;
     private boolean taxInclusive;
     private int serviceChargeBps;
+    private Long platformFeeOverrideMinor;
     private String updatedByUserId;
     private Instant updatedAt;
 
@@ -26,11 +27,18 @@ public class BillingSettings {
 
     public BillingSettings(String hotelId, String taxName, int taxRateBps, boolean taxInclusive,
                            int serviceChargeBps, String updatedByUserId, Instant updatedAt) {
+        this(hotelId, taxName, taxRateBps, taxInclusive, serviceChargeBps, null, updatedByUserId, updatedAt);
+    }
+
+    public BillingSettings(String hotelId, String taxName, int taxRateBps, boolean taxInclusive,
+                           int serviceChargeBps, Long platformFeeOverrideMinor, String updatedByUserId,
+                           Instant updatedAt) {
         this.hotelId = hotelId;
         this.taxName = taxName;
         this.taxRateBps = taxRateBps;
         this.taxInclusive = taxInclusive;
         this.serviceChargeBps = serviceChargeBps;
+        this.platformFeeOverrideMinor = platformFeeOverrideMinor;
         this.updatedByUserId = updatedByUserId;
         this.updatedAt = updatedAt;
     }
@@ -44,6 +52,7 @@ public class BillingSettings {
     public int getTaxRateBps() { return taxRateBps; }
     public boolean isTaxInclusive() { return taxInclusive; }
     public int getServiceChargeBps() { return serviceChargeBps; }
+    public Long getPlatformFeeOverrideMinor() { return platformFeeOverrideMinor; }
     public String getUpdatedByUserId() { return updatedByUserId; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

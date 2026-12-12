@@ -133,9 +133,13 @@ class CustomerIsolationIT extends AbstractIntegrationTest {
         return "{\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(itemId);
     }
 
+    private static String orderJson(String itemId) {
+        return "{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(itemId);
+    }
+
     private MvcResult placeRaw(String cookie, String itemId) throws Exception {
         return mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content(cartJson(itemId)).cookie(new Cookie("qr_customer", cookie))
+                        .content(orderJson(itemId)).cookie(new Cookie("qr_customer", cookie))
                         .header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated()).andReturn();
     }
@@ -154,7 +158,7 @@ class CustomerIsolationIT extends AbstractIntegrationTest {
                 get("/api/v1/customer/me"),
                 put("/api/v1/customer/me/name").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Anita\"}"),
                 post("/api/v1/customer/cart/price").contentType(MediaType.APPLICATION_JSON).content(cartJson(soupA)),
-                post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON).content(cartJson(soupA))
+                post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON).content(orderJson(soupA))
                         .header("Idempotency-Key", UUID.randomUUID().toString()),
                 get("/api/v1/customer/orders"),
                 get("/api/v1/customer/orders/" + orderId),
@@ -312,7 +316,7 @@ class CustomerIsolationIT extends AbstractIntegrationTest {
                         .content(cartJson(soupB)).cookie(new Cookie("qr_customer", atA1)))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content(cartJson(soupB)).cookie(new Cookie("qr_customer", atA1))
+                        .content(orderJson(soupB)).cookie(new Cookie("qr_customer", atA1))
                         .header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isConflict());
         assertThat(orders.count()).isEqualTo(3);
@@ -394,7 +398,7 @@ class CustomerIsolationIT extends AbstractIntegrationTest {
         List<Callable<Integer>> tasks = new ArrayList<>();
         for (String cookie : concat(atA1, atA2)) {
             tasks.add(() -> mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                            .content(cartJson(soupA)).cookie(new Cookie("qr_customer", cookie))
+                            .content(orderJson(soupA)).cookie(new Cookie("qr_customer", cookie))
                             .header("Idempotency-Key", UUID.randomUUID().toString()))
                     .andReturn().getResponse().getStatus());
         }

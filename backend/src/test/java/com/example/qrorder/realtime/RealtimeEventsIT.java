@@ -265,7 +265,7 @@ class RealtimeEventsIT extends AbstractIntegrationTest {
 
     private String place() throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(soupId))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(soupId))
                         .cookie(new Cookie("qr_customer", guest)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated()).andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.id");

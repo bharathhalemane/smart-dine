@@ -123,7 +123,7 @@ class CustomerBillBreakdownIT extends AbstractIntegrationTest {
 
     private void place(String cookie, String itemId, int quantity) throws Exception {
         mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
                         .cookie(new Cookie("qr_customer", cookie)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated());
     }
@@ -142,9 +142,10 @@ class CustomerBillBreakdownIT extends AbstractIntegrationTest {
         mvc.perform(get("/api/v1/customer/bill").cookie(new Cookie("qr_customer", anita)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.subtotalMinor").value(27000))
+                .andExpect(jsonPath("$.platformFeeMinor").value(236))
                 .andExpect(jsonPath("$.serviceChargeMinor").value(2700))
                 .andExpect(jsonPath("$.taxMinor").value(1485))
-                .andExpect(jsonPath("$.totalMinor").value(31185));
+                .andExpect(jsonPath("$.totalMinor").value(31421));
 
         String sessionId = sessions.findAll().get(0).getId();
         mvc.perform(post("/api/v1/hotels/" + hotelId + "/sessions/" + sessionId + "/bill/discounts")
@@ -158,7 +159,8 @@ class CustomerBillBreakdownIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.discountMinor").value(2000))
                 .andExpect(jsonPath("$.serviceChargeMinor").value(2500))
                 .andExpect(jsonPath("$.taxMinor").value(1375))
-                .andExpect(jsonPath("$.totalMinor").value(28875))
+                .andExpect(jsonPath("$.platformFeeMinor").value(236))
+                .andExpect(jsonPath("$.totalMinor").value(29111))
                 .andExpect(jsonPath("$.taxName").value("GST"))
                 .andExpect(jsonPath("$.discounts.length()").value(1))
                 .andExpect(jsonPath("$.discounts[0].amountMinor").value(2000))

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.qrorder.billing.repository.BillRepository;
 import com.example.qrorder.billing.repository.BillingSettingsRepository;
+import com.example.qrorder.common.model.PaymentSource;
 import com.example.qrorder.dining.model.DiningSession;
 import com.example.qrorder.dining.model.SessionStatus;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
@@ -163,7 +164,9 @@ class BillBreakdownIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.taxName").value("GST"))
                 .andExpect(jsonPath("$.taxRateBps").value(0))
                 .andExpect(jsonPath("$.taxInclusive").value(false))
-                .andExpect(jsonPath("$.serviceChargeBps").value(0));
+                .andExpect(jsonPath("$.serviceChargeBps").value(0))
+                .andExpect(jsonPath("$.platformFeeOverrideMinor").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.platformFeeMinor").value(118));
         call(get(settingsUrl), "manager@example.com", null).andExpect(status().isOk());
         call(get(settingsUrl), "owner@example.com", null).andExpect(status().isOk());
         call(get(settingsUrl), "w1@example.com", null).andExpect(status().isForbidden());
@@ -200,6 +203,50 @@ class BillBreakdownIT extends AbstractIntegrationTest {
         call(get(settingsUrl), "owner@example.com", null)
                 .andExpect(jsonPath("$.taxRateBps").value(500)).andExpect(jsonPath("$.serviceChargeBps").value(1000));
         assertThat(settingsRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void theOwnerCanSetAPlatformFeeOverride() throws Exception {
+        call(put(settingsUrl), "owner@example.com", """
+                {"taxName":"GST","taxRateBps":500,"taxInclusive":false,"serviceChargeBps":0,
+                 "platformFeeOverrideMinor":62}
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.platformFeeOverrideMinor").value(62))
+                .andExpect(jsonPath("$.platformFeeMinor").value(62));
+
+        call(get(settingsUrl), "cashier@example.com", null)
+                .andExpect(jsonPath("$.platformFeeOverrideMinor").value(62))
+                .andExpect(jsonPath("$.platformFeeMinor").value(62));
+    }
+
+    @Test
+    void acceptedOrdersAddASeparatePlatformFeeAndCancellationRemovesIt() throws Exception {
+        configure(GST_5_SERVICE_10);
+        Order accepted = orders.save(new Order(hotelId, sessionId, "t-1", "T1", "cust-2", "Guest 2", "INR",
+                List.of(new OrderLine("i3", "Soup", Diet.VEG, null, null, List.of(), 15000L, 1, 15000L, null)),
+                15000L, null, null, Instant.now(), PaymentSource.DIRECT, 118L));
+
+        bill("cashier@example.com")
+                .andExpect(jsonPath("$.platformFeeMinor").value(0))
+                .andExpect(jsonPath("$.totalMinor").value(115500));
+
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(accepted.getId())),
+                new Update().set("status", OrderStatus.ACCEPTED), Order.class);
+        bill("cashier@example.com")
+                .andExpect(jsonPath("$.subtotalMinor").value(100000))
+                .andExpect(jsonPath("$.platformFeeMinor").value(118))
+                .andExpect(jsonPath("$.lines.length()").value(3))
+                .andExpect(jsonPath("$.lines[2].itemName").value("Platform fee"))
+                .andExpect(jsonPath("$.lines[2].type").value("PLATFORM_FEE"))
+                .andExpect(jsonPath("$.lines[2].lineTotalMinor").value(118))
+                .andExpect(jsonPath("$.totalMinor").value(115618));
+
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(accepted.getId())),
+                new Update().set("status", OrderStatus.CANCELLED), Order.class);
+        bill("cashier@example.com")
+                .andExpect(jsonPath("$.platformFeeMinor").value(0))
+                .andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.totalMinor").value(115500));
     }
 
     // ---------- service charge and tax ----------

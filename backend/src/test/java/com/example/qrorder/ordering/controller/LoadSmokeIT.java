@@ -180,7 +180,7 @@ class LoadSmokeIT extends AbstractIntegrationTest {
             String item = itemIds.get((n + i) % itemIds.size());
             send("order", req("/api/v1/customer/orders").header("Content-Type", "application/json")
                     .header("Cookie", cookieHeader).header("Idempotency-Key", UUID.randomUUID().toString())
-                    .POST(json("{\"lines\":[{\"itemId\":\"" + item + "\",\"quantity\":1}]}")), Set.of(201));
+                    .POST(json("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"" + item + "\",\"quantity\":1}]}")), Set.of(201));
         }
         send("my-orders", req("/api/v1/customer/orders").header("Cookie", cookieHeader).GET(), Set.of(200));
     }

@@ -340,7 +340,7 @@ class ItemUnavailableIT extends AbstractIntegrationTest {
         assertThat(matcher.find()).isTrue();
         Cookie diner = new Cookie("qr_customer", matcher.group(1));
         String body = mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":1},{\"itemId\":\"%s\",\"quantity\":1}]}"
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":1},{\"itemId\":\"%s\",\"quantity\":1}]}"
                                 .formatted(soup, lassi))
                         .cookie(diner).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -361,7 +361,7 @@ class ItemUnavailableIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.categories[0].items[?(@.name=='Soup')].available").value(true));
         // and nobody can order it now
         mvc.perform(post("/api/v1/customer/cart/price").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(lassi)).cookie(diner))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(lassi)).cookie(diner))
                 .andExpect(status().isConflict());
     }
 

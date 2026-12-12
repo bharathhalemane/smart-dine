@@ -105,7 +105,7 @@ class CustomerBillIT extends AbstractIntegrationTest {
 
     private void place(String cookie, String itemId, int quantity) throws Exception {
         mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
                         .cookie(new Cookie("qr_customer", cookie)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated());
     }
@@ -122,8 +122,8 @@ class CustomerBillIT extends AbstractIntegrationTest {
 
     @Test
     void everyDinerAtTheTableSeesTheSameBillOnceFoodIsDelivered() throws Exception {
-        place(anita, soup, 1);   // 15000
-        place(ravi, lassi, 2);   // 12000
+        place(anita, soup, 1);   // 15000 + 118 platform fee
+        place(ravi, lassi, 2);   // 12000 + 118 platform fee
 
         bill(anita)
                 .andExpect(status().isOk())
@@ -139,14 +139,15 @@ class CustomerBillIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tableNumber").value("T1"))
                 .andExpect(jsonPath("$.currency").value("INR"))
-                .andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.lines.length()").value(4))
                 .andExpect(jsonPath("$.subtotalMinor").value(27000))
-                .andExpect(jsonPath("$.totalMinor").value(27000))
+                .andExpect(jsonPath("$.platformFeeMinor").value(236))
+                .andExpect(jsonPath("$.totalMinor").value(27236))
                 .andExpect(jsonPath("$.complete").value(true))
                 .andExpect(jsonPath("$.guests[0].label").value("Guest 1"))
-                .andExpect(jsonPath("$.guests[0].subtotalMinor").value(15000))
+                .andExpect(jsonPath("$.guests[0].subtotalMinor").value(15118))
                 .andExpect(jsonPath("$.guests[1].label").value("Guest 2"))
-                .andExpect(jsonPath("$.guests[1].subtotalMinor").value(12000))
+                .andExpect(jsonPath("$.guests[1].subtotalMinor").value(12118))
                 .andReturn().getResponse().getContentAsString();
 
         bill(ravi)

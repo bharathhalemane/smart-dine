@@ -125,7 +125,7 @@ class OrderSessionRaceIT extends AbstractIntegrationTest {
     }
 
     private String soupCart() {
-        return "{\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(soup);
+        return "{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(soup);
     }
 
     private ResultActions order(String cookie, String key) throws Exception {

@@ -96,8 +96,8 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
     String hotelId;
     String soup;
     String anita;
-    String orderA; // Soup, 15000, the older order
-    String orderB; // Lassi x2, 12000
+    String orderA; // Soup, 15000 + 118 fee, the older order
+    String orderB; // Lassi x2, 12000 + 118 fee
     String sessionBase;
 
     @BeforeEach
@@ -175,7 +175,7 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
 
     private String place(String itemId, int quantity) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
                         .cookie(new Cookie("qr_customer", anita)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated()).andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -183,7 +183,7 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
 
     private int orderStatus(String itemId) throws Exception {
         return mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(itemId))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(itemId))
                         .cookie(new Cookie("qr_customer", anita)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andReturn().getResponse().getStatus();
     }
@@ -289,9 +289,11 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
         String cashier = login("cashier@example.com");
         String manager = login("manager@example.com");
         List<Callable<String>> tasks = new ArrayList<>();
+        int[] amounts = {4539, 4539, 4539, 4539, 4539, 4541}; // 27236 total including both fees
         for (int i = 0; i < 6; i++) {
             String token = i % 2 == 0 ? cashier : manager;
-            tasks.add(() -> "pay:" + payStatus(token, 4500)); // 6 x 4500 = 27000, the whole bill
+            int amount = amounts[i];
+            tasks.add(() -> "pay:" + payStatus(token, amount));
         }
         for (int i = 0; i < 4; i++) {
             tasks.add(() -> "release:" + postStatus(sessionBase + "/release-paid-orders", cashier));
@@ -301,7 +303,7 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
 
         assertThat(results.stream().filter(r -> r.startsWith("pay:")).toList()).containsOnly("pay:201");
         assertThat(results.stream().filter(r -> r.startsWith("release:")).toList()).containsOnly("release:200");
-        assertThat(paidOnBill()).isEqualTo(27000);
+        assertThat(paidOnBill()).isEqualTo(27236);
         assertThat(payments.count()).isEqualTo(6);
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.PENDING);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.PENDING);
@@ -320,19 +322,19 @@ class ConcurrencyCasesIT extends AbstractIntegrationTest {
         String cashier = login("cashier@example.com");
 
         List<String> results = runTogether(List.of(
-                () -> "pay:" + payStatus(cashier, 15000),
+                () -> "pay:" + payStatus(cashier, 15118),
                 () -> "cancel:" + cancelStatus(orderA)));
 
         int pay = Integer.parseInt(results.get(0).substring(4));
         int cancel = Integer.parseInt(results.get(1).substring(7));
         assertThat(pay).as("the payment is recorded, or refused because the total just dropped").isIn(201, 409);
         assertThat(cancel).isIn(200, 409);
-        assertThat(paidOnBill()).isEqualTo(pay == 201 ? 15000L : 0L);
+        assertThat(paidOnBill()).isEqualTo(pay == 201 ? 15118L : 0L);
 
         OrderStatus a = statusOf(orderA);
         OrderStatus b = statusOf(orderB);
         if (a == OrderStatus.CANCELLED) {
-            // 15000 paid covers the lassi order alone (12000), so it must have been released
+            // After cancelling the first order, the remaining 15118 covers the lassi order and its fee.
             assertThat(b).isEqualTo(pay == 201 ? OrderStatus.PENDING : OrderStatus.AWAITING_PAYMENT);
         } else {
             assertThat(a).isEqualTo(OrderStatus.PENDING);

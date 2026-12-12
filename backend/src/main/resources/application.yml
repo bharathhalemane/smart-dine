@@ -85,6 +85,8 @@ app:
     encryption-key: ${APP_PAYMENTS_ENCRYPTION_KEY:}   # base64 of 32 random bytes; required to store provider keys
     razorpay:
       base-url: https://api.razorpay.com
+  billing:
+    platform-fee-default-minor: ${APP_PLATFORM_FEE_DEFAULT_MINOR:118}
   held-orders:
       sweep-enabled: true
   payouts:

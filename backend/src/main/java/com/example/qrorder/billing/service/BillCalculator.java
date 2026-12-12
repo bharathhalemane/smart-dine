@@ -11,7 +11,8 @@ import java.util.List;
 /** Pure rules for what goes on a bill. No database, no clock. */
 final class BillCalculator {
 
-    record Computed(List<BillLine> lines, long subtotalMinor, int ordersBilled, int ordersInProgress) {}
+    record Computed(List<BillLine> lines, long subtotalMinor, long platformFeeMinor,
+                    int ordersBilled, int ordersInProgress) {}
 
     private BillCalculator() {}
 
@@ -27,6 +28,7 @@ final class BillCalculator {
     static Computed compute(List<Order> orders, boolean payFirst) {
         List<BillLine> lines = new ArrayList<>();
         long subtotal = 0;
+        long platformFee = 0;
         int billed = 0;
         int inProgress = 0;
 
@@ -35,23 +37,31 @@ final class BillCalculator {
             if (status == OrderStatus.CANCELLED) {
                 continue;
             }
+            boolean feeIsDue = payFirst || status == OrderStatus.ACCEPTED || status == OrderStatus.PREPARING
+                    || status == OrderStatus.READY || status == OrderStatus.DELIVERED;
             if (status != OrderStatus.DELIVERED && !payFirst) {
                 inProgress++;
-                continue;
-            }
-            billed++;
-            for (OrderLine line : order.getLines()) {
-                if (!line.stillOrdered()) {
-                    continue; // the kitchen could not serve it
+            } else {
+                billed++;
+                for (OrderLine line : order.getLines()) {
+                    if (!line.stillOrdered()) {
+                        continue; // the kitchen could not serve it
+                    }
+                    List<String> options = line.options() == null ? List.of()
+                            : line.options().stream().map(OrderOption::optionName).toList();
+                    lines.add(new BillLine(order.getId(), order.getCustomerLabel(), line.itemName(),
+                            line.variantName(), options, line.quantity(), line.unitPriceMinor(),
+                            line.lineTotalMinor(), line.note()));
+                    subtotal += line.lineTotalMinor();
                 }
-                List<String> options = line.options() == null ? List.of()
-                        : line.options().stream().map(OrderOption::optionName).toList();
-                lines.add(new BillLine(order.getId(), order.getCustomerLabel(), line.itemName(),
-                        line.variantName(), options, line.quantity(), line.unitPriceMinor(),
-                        line.lineTotalMinor(), line.note()));
-                subtotal += line.lineTotalMinor();
+            }
+            if (feeIsDue && order.getPlatformFeeMinor() > 0) {
+                long fee = order.getPlatformFeeMinor();
+                lines.add(new BillLine(order.getId(), order.getCustomerLabel(), "Platform fee", null, List.of(),
+                        1, fee, fee, null, com.example.qrorder.billing.model.BillLineType.PLATFORM_FEE));
+                platformFee += fee;
             }
         }
-        return new Computed(lines, subtotal, billed, inProgress);
+        return new Computed(lines, subtotal, platformFee, billed, inProgress);
     }
 }

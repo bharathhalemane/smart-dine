@@ -93,9 +93,9 @@ public class OrderReleaseService {
             }
             List<Order> upToHere = new ArrayList<>(counted);
             upToHere.add(order);
-            long subtotal = BillCalculator.compute(upToHere, true).subtotalMinor();
-            long due = BillMath.compute(subtotal, bill.getDiscounts(), bill.getTaxRateBps(), bill.isTaxInclusive(),
-                    bill.getServiceChargeBps()).totalMinor();
+            BillCalculator.Computed computed = BillCalculator.compute(upToHere, true);
+            long due = BillMath.compute(computed.subtotalMinor(), bill.getDiscounts(), bill.getTaxRateBps(),
+                    bill.isTaxInclusive(), bill.getServiceChargeBps()).totalMinor() + computed.platformFeeMinor();
             if (paid < due) {
                 break; // oldest first: nothing later can jump the queue
             }

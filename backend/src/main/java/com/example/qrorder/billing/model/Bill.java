@@ -29,6 +29,7 @@ public class Bill {
     private List<BillLine> lines;
     private List<BillDiscount> discounts;
     private long subtotalMinor;
+    private long platformFeeMinor;
     private long discountMinor;
     private long serviceChargeMinor;
     private long taxMinor;
@@ -55,6 +56,7 @@ public class Bill {
     public List<BillLine> getLines() { return lines == null ? List.of() : lines; }
     public List<BillDiscount> getDiscounts() { return discounts == null ? List.of() : discounts; }
     public long getSubtotalMinor() { return subtotalMinor; }
+    public long getPlatformFeeMinor() { return platformFeeMinor; }
     public long getDiscountMinor() { return discountMinor; }
     public long getServiceChargeMinor() { return serviceChargeMinor; }
     public long getTaxMinor() { return taxMinor; }
@@ -72,7 +74,8 @@ public class Bill {
 
     /** True when a fresh calculation would produce exactly what is stored. */
     public boolean matches(BillSnapshot s) {
-        return subtotalMinor == s.subtotalMinor() && discountMinor == s.discountMinor()
+        return subtotalMinor == s.subtotalMinor() && platformFeeMinor == s.platformFeeMinor()
+                && discountMinor == s.discountMinor()
                 && serviceChargeMinor == s.serviceChargeMinor() && taxMinor == s.taxMinor()
                 && totalMinor == s.totalMinor() && ordersBilled == s.ordersBilled()
                 && ordersInProgress == s.ordersInProgress() && taxRateBps == s.taxRateBps()

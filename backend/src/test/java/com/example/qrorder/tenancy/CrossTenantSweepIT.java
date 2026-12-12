@@ -196,7 +196,7 @@ class CrossTenantSweepIT extends AbstractIntegrationTest {
         String cookie = matcher.group(1);
 
         MvcResult placed = mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(itemId))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":1}]}".formatted(itemId))
                         .cookie(new Cookie("qr_customer", cookie)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated()).andReturn();
         String orderId = JsonPath.read(placed.getResponse().getContentAsString(), "$.id");

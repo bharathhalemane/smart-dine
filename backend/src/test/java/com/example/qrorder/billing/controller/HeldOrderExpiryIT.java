@@ -163,7 +163,7 @@ class HeldOrderExpiryIT extends AbstractIntegrationTest {
 
     private String place(String itemId, int quantity) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
                         .cookie(new Cookie("qr_customer", anita)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated()).andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -231,7 +231,7 @@ class HeldOrderExpiryIT extends AbstractIntegrationTest {
     @Test
     void aPaidAndReleasedOrderIsNotTouched() throws Exception {
         call(post(sessionBase + "/payments").header("Idempotency-Key", "expiry-pay-key-%04d".formatted(++keyCounter)),
-                "cashier@example.com", "{\"method\":\"CASH\",\"amountMinor\":15000}").andExpect(status().isCreated());
+                "cashier@example.com", "{\"method\":\"CASH\",\"amountMinor\":15118}").andExpect(status().isCreated());
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.PENDING);
         age(orderA, Duration.ofMinutes(60));
 

@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.qrorder.common.security.Tokens;
+import com.example.qrorder.billing.model.BillingSettings;
+import com.example.qrorder.billing.repository.BillingSettingsRepository;
 import com.example.qrorder.dining.model.DiningSession;
 import com.example.qrorder.dining.repository.CustomerSessionRepository;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
@@ -65,6 +67,7 @@ class OrderPlacementIT extends AbstractIntegrationTest {
     @Autowired MenuCategoryRepository categories;
     @Autowired MenuItemRepository items;
     @Autowired OrderRepository orders;
+    @Autowired BillingSettingsRepository billingSettings;
 
     String hotelId;
     String starters;
@@ -82,6 +85,7 @@ class OrderPlacementIT extends AbstractIntegrationTest {
         categories.deleteAll();
         items.deleteAll();
         orders.deleteAll();
+        billingSettings.deleteAll();
         Instant now = Instant.now();
 
         hotelId = hotels.save(new Hotel("spice-garden", "Spice Garden", "x", null, "Asia/Kolkata", "INR", now)).getId();
@@ -125,7 +129,7 @@ class OrderPlacementIT extends AbstractIntegrationTest {
     }
 
     private static String cart(String... lines) {
-        return "{\"lines\":[" + String.join(",", lines) + "]}";
+        return "{\"paymentSource\":\"DIRECT\",\"lines\":[" + String.join(",", lines) + "]}";
     }
 
     private static String line(String itemId, String variantId, String optionIdsJson, int quantity, String note) {
@@ -157,11 +161,22 @@ class OrderPlacementIT extends AbstractIntegrationTest {
         Order saved = orders.findAll().get(0);
         DiningSession visit = sessions.findAll().get(0);
         assertThat(saved.getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(saved.getPlatformFeeMinor()).isEqualTo(118L);
         assertThat(saved.getHotelId()).isEqualTo(hotelId);
         assertThat(saved.getDiningSessionId()).isEqualTo(visit.getId());
         assertThat(saved.getCustomerSessionId()).isEqualTo(customers.findAll().get(0).getId());
         assertThat(saved.getLines()).hasSize(2);
         assertThat(saved.getLines().get(1).options().get(0).optionName()).isEqualTo("Extra cheese");
+    }
+
+    @Test
+    void aRestaurantOverrideIsSnapshottedOnNewOrders() throws Exception {
+        billingSettings.save(new BillingSettings(hotelId, "GST", 0, false, 0, 62L, null, Instant.now()));
+
+        order(cookie, newKey(), soupCart(1)).andExpect(status().isCreated());
+
+        assertThat(orders.findAll()).singleElement()
+                .extracting(Order::getPlatformFeeMinor).isEqualTo(62L);
     }
 
     @Test

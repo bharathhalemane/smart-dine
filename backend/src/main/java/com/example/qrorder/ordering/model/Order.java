@@ -37,6 +37,7 @@ public class Order {
     private List<OrderStatusChange> statusHistory = new ArrayList<>();
     private List<OrderLineReport> lineReports = new ArrayList<>();
     private long subtotalMinor;
+    private long platformFeeMinor;
     private String idempotencyKey;
     private String requestHash;
     private Instant createdAt;
@@ -62,8 +63,17 @@ public class Order {
                  String customerSessionId, String customerLabel, String currency, List<OrderLine> lines,
                  long subtotalMinor, String idempotencyKey, String requestHash, Instant createdAt, PaymentSource paymentSource) {
         this(hotelId, diningSessionId, tableId, tableNumber, customerSessionId, customerLabel, currency, lines,
+                subtotalMinor, idempotencyKey, requestHash, createdAt, paymentSource, 0L);
+    }
+
+    public Order(String hotelId, String diningSessionId, String tableId, String tableNumber,
+                 String customerSessionId, String customerLabel, String currency, List<OrderLine> lines,
+                 long subtotalMinor, String idempotencyKey, String requestHash, Instant createdAt,
+                 PaymentSource paymentSource, long platformFeeMinor) {
+        this(hotelId, diningSessionId, tableId, tableNumber, customerSessionId, customerLabel, currency, lines,
                 subtotalMinor, idempotencyKey, requestHash, createdAt);
         this.paymentSource = paymentSource;
+        this.platformFeeMinor = platformFeeMinor;
     }
 
     public Order(String hotelId, String diningSessionId, String tableId, String tableNumber,
@@ -103,6 +113,7 @@ public class Order {
         return lineReports == null ? List.of() : List.copyOf(lineReports);
     }
     public long getSubtotalMinor() { return subtotalMinor; }
+    public long getPlatformFeeMinor() { return platformFeeMinor; }
     public String getIdempotencyKey() { return idempotencyKey; }
     public String getRequestHash() { return requestHash; }
     public Instant getCreatedAt() { return createdAt; }

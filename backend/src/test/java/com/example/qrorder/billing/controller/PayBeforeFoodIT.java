@@ -153,7 +153,7 @@ class PayBeforeFoodIT extends AbstractIntegrationTest {
 
     private String place(String itemId, int quantity) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
                         .cookie(new Cookie("qr_customer", anita)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated()).andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -221,8 +221,9 @@ class PayBeforeFoodIT extends AbstractIntegrationTest {
         staffBill("cashier@example.com")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.subtotalMinor").value(27000))
-                .andExpect(jsonPath("$.totalMinor").value(27000))
-                .andExpect(jsonPath("$.balanceMinor").value(27000))
+                .andExpect(jsonPath("$.platformFeeMinor").value(236))
+                .andExpect(jsonPath("$.totalMinor").value(27236))
+                .andExpect(jsonPath("$.balanceMinor").value(27236))
                 .andExpect(jsonPath("$.ordersBilled").value(2))
                 .andExpect(jsonPath("$.ordersInProgress").value(0))
                 .andExpect(jsonPath("$.complete").value(true));
@@ -298,6 +299,6 @@ class PayBeforeFoodIT extends AbstractIntegrationTest {
         mvc.perform(get("/api/v1/customer/payment-options").cookie(new Cookie("qr_customer", anita)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentTiming").value("BEFORE_FOOD"))
-                .andExpect(jsonPath("$.amountDueMinor").value(15000));
+                .andExpect(jsonPath("$.amountDueMinor").value(15118));
     }
 }

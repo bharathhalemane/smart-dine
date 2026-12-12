@@ -4,10 +4,11 @@ import com.example.qrorder.billing.model.BillingSettings;
 import java.time.Instant;
 
 public record BillingSettingsResponse(String taxName, int taxRateBps, boolean taxInclusive, int serviceChargeBps,
-                                      Instant updatedAt) {
+                                      Long platformFeeOverrideMinor, long platformFeeMinor, Instant updatedAt) {
 
-    public static BillingSettingsResponse from(BillingSettings s) {
+    public static BillingSettingsResponse from(BillingSettings s, long effectivePlatformFeeMinor) {
         return new BillingSettingsResponse(s.getTaxName(), s.getTaxRateBps(), s.isTaxInclusive(),
-                s.getServiceChargeBps(), s.getUpdatedAt());
+                s.getServiceChargeBps(), s.getPlatformFeeOverrideMinor(), effectivePlatformFeeMinor,
+                s.getUpdatedAt());
     }
 }

@@ -112,7 +112,7 @@ public class BillService {
         prospective.add(new BillDiscount("new", request.type(), request.value(), "pending", tenant.userId(),
                 clock.instant()));
         long newTotal = BillMath.compute(bill.getSubtotalMinor(), prospective, bill.getTaxRateBps(),
-                bill.isTaxInclusive(), bill.getServiceChargeBps()).totalMinor();
+                bill.isTaxInclusive(), bill.getServiceChargeBps()).totalMinor() + bill.getPlatformFeeMinor();
         if (newTotal < bill.getPaidMinor()) {
             throw DomainException.conflict("This discount would bring the bill below what has already been paid");
         }
@@ -183,8 +183,10 @@ public class BillService {
                 rates.isTaxInclusive(), rates.getServiceChargeBps());
 
         BillSnapshot snapshot = new BillSnapshot(computed.lines(), computed.subtotalMinor(),
+                computed.platformFeeMinor(),
                 breakdown.discountMinor(), breakdown.serviceChargeMinor(), breakdown.taxMinor(),
-                breakdown.totalMinor(), computed.ordersBilled(), computed.ordersInProgress(), rates.getTaxName(),
+                breakdown.totalMinor() + computed.platformFeeMinor(), computed.ordersBilled(),
+                computed.ordersInProgress(), rates.getTaxName(),
                 rates.getTaxRateBps(), rates.isTaxInclusive(), rates.getServiceChargeBps());
         if (existing != null && existing.matches(snapshot)) {
             return existing;
@@ -210,6 +212,7 @@ public class BillService {
                                 .set("currency", currency)
                                 .set("lines", s.lines())
                                 .set("subtotalMinor", s.subtotalMinor())
+                                .set("platformFeeMinor", s.platformFeeMinor())
                                 .set("discountMinor", s.discountMinor())
                                 .set("serviceChargeMinor", s.serviceChargeMinor())
                                 .set("taxMinor", s.taxMinor())
@@ -252,8 +255,9 @@ public class BillService {
         }
 
         return new BillResponse(bill.getId(), session.getId(), session.getStatus(), bill.getTableNumber(),
-                bill.getCurrency(), bill.getLines(), guests, bill.getSubtotalMinor(), bill.getDiscountMinor(),
-                bill.getServiceChargeMinor(), bill.getTaxMinor(), bill.getTotalMinor(), bill.getPaidMinor(),
+                bill.getCurrency(), bill.getLines(), guests, bill.getSubtotalMinor(), bill.getPlatformFeeMinor(),
+                bill.getDiscountMinor(), bill.getServiceChargeMinor(), bill.getTaxMinor(),
+                bill.getTotalMinor(), bill.getPaidMinor(),
                 Math.max(0, bill.getTotalMinor() - bill.getPaidMinor()),
                 Math.max(0, bill.getPaidMinor() - bill.getTotalMinor()), bill.getTaxName(),
                 bill.getTaxRateBps(), bill.isTaxInclusive(), bill.getServiceChargeBps(), discounts,

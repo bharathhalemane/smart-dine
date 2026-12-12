@@ -81,8 +81,8 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     String hotelId;
     String anita;
-    String orderA; // Soup, 15000, the older order
-    String orderB; // Lassi x2, 12000
+    String orderA; // Soup, 15000 + 118 fee, the older order
+    String orderB; // Lassi x2, 12000 + 118 fee
     String sessionBase;
     int keyCounter;
 
@@ -165,7 +165,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     private String place(String itemId, int quantity) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/customer/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
+                        .content("{\"paymentSource\":\"DIRECT\",\"lines\":[{\"itemId\":\"%s\",\"quantity\":%d}]}".formatted(itemId, quantity))
                         .cookie(new Cookie("qr_customer", anita)).header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated()).andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -190,7 +190,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     @Test
     void payingTheFirstOrdersAmountReleasesItAndLeavesTheOtherHeld() throws Exception {
-        pay(15000);
+        pay(15118);
 
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.PENDING);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
@@ -199,7 +199,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     @Test
     void aPartPaymentThatCoversNothingReleasesNothing() throws Exception {
-        pay(14999);
+        pay(15117);
 
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
@@ -208,7 +208,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     @Test
     void payingTheWholeBillReleasesEverythingOldestFirstAndRecordsWhoDidIt() throws Exception {
-        pay(27000);
+        pay(27236);
 
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.PENDING);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.PENDING);
@@ -222,15 +222,15 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     @Test
     void theSecondOrdersMoneyCannotJumpTheQueue() throws Exception {
-        pay(12000); // exactly the lassi order, but the soup order is older
+        pay(12118); // exactly the lassi order, but the soup order is older
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
 
-        pay(3000); // 15000 paid: the soup order is covered
+        pay(3000); // 15118 paid: the soup order is covered
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.PENDING);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
 
-        pay(12000); // 27000 paid
+        pay(12118); // 27236 paid
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.PENDING);
     }
 
@@ -238,7 +238,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     @Test
     void cancellingTheFirstHeldOrderFreesThePaymentForTheNext() throws Exception {
-        pay(12000);
+        pay(12118);
         assertThat(statusOf(orderB)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
 
         mvc.perform(post("/api/v1/customer/orders/" + orderA + "/cancel").cookie(new Cookie("qr_customer", anita)))
@@ -250,7 +250,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
 
     @Test
     void aDiscountCanMakeAnEarlierPaymentEnough() throws Exception {
-        pay(13000);
+        pay(13118);
         assertThat(statusOf(orderA)).isEqualTo(OrderStatus.AWAITING_PAYMENT);
 
         call(post(sessionBase + "/bill/discounts"), "manager@example.com",
@@ -265,7 +265,7 @@ class OrderReleaseIT extends AbstractIntegrationTest {
     @Test
     void aCashierCanAskForAnotherLookAndOthersCannot() throws Exception {
         call(get(sessionBase + "/bill"), "cashier@example.com", null).andExpect(status().isOk()); // makes the bill exist
-        mongo.updateFirst(new Query(), new Update().set("paidMinor", 15000L), Bill.class); // paid without a release
+        mongo.updateFirst(new Query(), new Update().set("paidMinor", 15118L), Bill.class); // paid without a release
 
         call(post(sessionBase + "/release-paid-orders"), "cook@example.com", null).andExpect(status().isForbidden());
         call(post(sessionBase + "/release-paid-orders"), null, null).andExpect(status().isUnauthorized());
