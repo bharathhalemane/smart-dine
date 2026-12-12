@@ -1,22 +1,104 @@
-@theme{
-    --color-brand-50 : #fff7ed;
-    --color-brand-100: #ffedd5;
-    --color-brand-500: #f97316;
-    --color-brand-600: #ea580c;
-    --color-brand-700: #c2410c;
-    --font-sans: ui-sans-serif, system-ui,
-    -apple-system, "segoe UI", Roboto, "Helvetica Neue", Arial,, sans-serif;
+/*
+ * Shared design tokens. Every app imports this after tailwindcss. Change a value here and every app follows.
+ *
+ * Palette: cardamom (deep green-teal) for brand, turmeric for the one warm accent, cool paper for the page.
+ * Gradients are used in only a few places: primary buttons, the active tab, the header hairline and a faint
+ * wash behind the page. Everything else stays flat so those few places stand out.
+ */
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/bricolage-grotesque";
+
+@theme {
+  --color-brand-50: #eaf6f3;
+  --color-brand-100: #cdeae4;
+  --color-brand-200: #9fd6cb;
+  --color-brand-300: #6dbcad;
+  --color-brand-400: #3fa090;
+  --color-brand-500: #1f8a7a;
+  --color-brand-600: #12756a;
+  --color-brand-700: #0e5e57;
+  --color-brand-800: #0c4b46;
+  --color-brand-900: #0a3a37;
+
+  --color-accent-300: #f7cd6c;
+  --color-accent-400: #f2b134;
+  --color-accent-500: #e19a12;
+
+  --color-paper: #f4f7f5;
+  --color-ink: #0f1f1d;
+
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(15 31 29 / 0.05), 0 4px 14px -6px rgb(15 31 29 / 0.10);
+  --shadow-lift: 0 2px 4px rgb(15 31 29 / 0.06), 0 14px 28px -10px rgb(14 94 87 / 0.28);
+
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-page-in: page-in 220ms var(--ease-soft) both;
+  --animate-pop-in: pop-in 180ms var(--ease-soft) both;
+
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
 }
 
-@layer base{
-    html{
-        -webkit-text-size-adjust: 100%;
-        -webkit-tap-highlight-color: transparent;
-    }
-    body{
-        margin: 0;
-        font-family: var(--font-sans);
-        background: #fafaf9;
-        color: #1c1917;
-    }
+/* The brand gradient, as classes: bg-brand-gradient for fills, bg-brand-gradient-soft for tints. */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, var(--color-brand-700) 0%, var(--color-brand-500) 100%);
+}
+@utility bg-brand-gradient-soft {
+  background-image: linear-gradient(135deg, var(--color-brand-50) 0%, #fdf6e3 100%);
+}
+@utility bg-accent-line {
+  background-image: linear-gradient(90deg, var(--color-brand-600), var(--color-brand-300) 55%, var(--color-accent-400));
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--color-paper);
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+    /* a faint green wash top-left and a faint turmeric one top-right; fixed size so it never stretches */
+    background-image:
+      radial-gradient(48rem 22rem at 0% -6%, rgb(31 138 122 / 0.12), transparent 70%),
+      radial-gradient(36rem 20rem at 100% -4%, rgb(242 177 52 / 0.12), transparent 70%);
+    background-repeat: no-repeat;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline-color: var(--color-brand-600);
+  }
+  ::selection {
+    background: var(--color-brand-100);
+  }
+}
+
+/* People who ask their device for less motion get none of the movement, and everything still works. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

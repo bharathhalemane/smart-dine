@@ -113,7 +113,7 @@ public class StaffOrderService {
         return new StaffOrderDetailResponse(order.getId(), order.getStatus(), order.getTableNumber(),
                 order.getCustomerLabel(), order.getCurrency(), order.getLines(), order.getSubtotalMinor(),
                 order.getCreatedAt(), order.getCancelledAt(), order.getCancelledBy(), order.getCancelReason(),
-                history, reports);
+                history, reports, order.getPaymentSource());
     }
 
     private static String nameOf(Map<String, AccountSummary> names, String userId) {

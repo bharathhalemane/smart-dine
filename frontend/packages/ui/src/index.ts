@@ -3,6 +3,8 @@ export type { AppShellProps } from "./AppShell";
 export { Button, buttonStyles } from "./Button";
 export type { ButtonProps } from "./Button";
 export {Card} from "./Card";
+export type { CardProps } from "./Card";
+export { Spinner } from "./Spinner";
 export { cn } from "./cn";
 export { TextField } from "./TextField";
 export type {TextFieldProps} from "./TextField";

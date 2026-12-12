@@ -11,6 +11,7 @@ import com.example.qrorder.billing.provider.ProviderCredentials;
 import com.example.qrorder.billing.repository.OnlinePaymentRepository;
 import com.example.qrorder.common.error.DomainException;
 import com.example.qrorder.common.error.ErrorCode;
+import com.example.qrorder.common.model.PaymentSource;
 import com.example.qrorder.dining.model.DiningSession;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -162,7 +163,7 @@ public class OnlinePaymentWebhookService {
             }
             Payment entry = new Payment(attempt.getHotelId(), attempt.getDiningSessionId(), bill.getId(),
                     PaymentMethod.ONLINE, amount, providerPaymentId, "Online payment", attempt.getPayerLabel(),
-                    RECEIVER, clock.instant(), "online-" + attempt.getId(), "online");
+                    RECEIVER, clock.instant(), "online-" + attempt.getId(), "online", attempt.isPlatformAccount() ? PaymentSource.PLATFORM_PAID : PaymentSource.DIRECT);
             try {
                 Payment saved = writer.record(entry, bill.getId(), paid, attempt.isPlatformAccount(), gatewayFeeMinor);
                 markCaptured(attempt, providerPaymentId);

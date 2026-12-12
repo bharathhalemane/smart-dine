@@ -2,6 +2,7 @@ package com.example.qrorder.ordering.service;
 
 import com.example.qrorder.common.error.DomainException;
 import com.example.qrorder.common.error.ErrorCode;
+import com.example.qrorder.common.model.PaymentSource;
 import com.example.qrorder.dining.model.SessionStatus;
 import com.example.qrorder.dining.service.CustomerContext;
 import com.example.qrorder.ordering.dto.CartLine;
@@ -36,6 +37,7 @@ public class OrderPlacementService {
     private final ObjectProvider<OrderAdmissionPolicy> admission;
     private final Clock clock;
 
+
     public OrderPlacementService(OrderRepository orders, OrderPricingService pricing,OrderWriter writer,
                                  ObjectProvider<OrderAdmissionPolicy> admission,Clock clock) {
         this.orders = orders;
@@ -45,16 +47,16 @@ public class OrderPlacementService {
         this.clock = clock;
     }
 
-    public Placement place(CustomerContext customer, String idempotencyKey, List<CartLine> cart) {
+    public Placement place(CustomerContext customer, String idempotencyKey, List<CartLine> cart, PaymentSource paymentSource) {
         if (idempotencyKey == null || !KEY_FORMAT.matcher(idempotencyKey).matches()) {
             throw new DomainException(ErrorCode.VALIDATION_FAILED,
                     "Send an Idempotency-Key header of 16 to 64 characters: letters, digits, _ or -");
         }
-        String requestHash = OrderRequestHash.of(cart);
+        String requestHash = OrderRequestHash.of(cart, paymentSource);
 
         for (int attempt = 1; ;attempt++) {
             try {
-                return placeOnce(customer, idempotencyKey, cart, requestHash);
+                return placeOnce(customer, idempotencyKey, cart, requestHash, paymentSource);
             } catch (RuntimeException e) {
                 if (!isTransientConflict(e)) {
                     throw e;
@@ -66,7 +68,7 @@ public class OrderPlacementService {
             }
         }
     }
-    private Placement placeOnce(CustomerContext customer, String idempotencyKey, List<CartLine> cart, String requestHash){
+    private Placement placeOnce(CustomerContext customer, String idempotencyKey, List<CartLine> cart, String requestHash, PaymentSource paymentSource){
         Optional<Order> existing = orders.findByCustomerSessionIdAndIdempotencyKey(
                 customer.customerSessionId(), idempotencyKey);
         if (existing.isPresent()) {
@@ -81,7 +83,7 @@ public class OrderPlacementService {
         PricedCart priced = pricing.price(customer, cart);
         Order order = new Order(customer.hotelId(), customer.diningSessionId(), customer.tableId(),
                 customer.tableNumber(), customer.customerSessionId(), customer.label(), priced.currency(),
-                priced.lines(), priced.subtotalMinor(), idempotencyKey, requestHash, clock.instant());
+                priced.lines(), priced.subtotalMinor(), idempotencyKey, requestHash, clock.instant(), paymentSource);
         if (admission.orderedStream()
                 .anyMatch(policy -> policy.initialStatus(customer.hotelId()) == OrderStatus.AWAITING_PAYMENT)) {
             order.holdForPayment();

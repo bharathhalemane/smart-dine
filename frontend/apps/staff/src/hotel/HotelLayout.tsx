@@ -1,8 +1,8 @@
 import { ApiError, type Hotel } from "@qr/api";
 import { AppShell, Button, cn } from "@qr/ui";
-import { LayoutDashboard, QrCode, Settings, ToggleRight, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useParams } from "react-router-dom";
+import { ArrowLeftRight, LayoutDashboard, LogOut, QrCode, Settings, ToggleRight, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { hotels } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import { FullScreenMessage } from "../components/FullScreenMessage";
@@ -20,6 +20,13 @@ export function HotelLayout() {
   }, hotelId);
   const [edited, setEdited] = useState<Hotel>();
   useEffect(() => setEdited(undefined), [hotelId]);
+  const { pathname } = useLocation();
+  const tabs = useRef<HTMLElement>(null);
+  // On a phone the tabs scroll sideways: keep the current one in view after every navigation.
+  useEffect(() => {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    tabs.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ inline: "center", block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [pathname]);
 
   if (loaded.loading) return <FullScreenMessage>Loading...</FullScreenMessage>;
   if (loaded.error !== undefined || !loaded.data) {
@@ -61,8 +68,14 @@ export function HotelLayout() {
         title={hotel.name}
         actions={
           <>
-            <Link to="/" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm underline">Switch</Link>
-            <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
+            <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-brand-800 transition hover:bg-brand-50">
+              <ArrowLeftRight className="size-4" aria-hidden />
+              <span className="sr-only sm:not-sr-only">Switch</span>
+            </Link>
+            <Button variant="secondary" onClick={() => void signOut()}>
+              <LogOut className="size-4" aria-hidden />
+              <span className="sr-only sm:not-sr-only">Sign out</span>
+            </Button>
           </>
         }
       >
@@ -71,17 +84,19 @@ export function HotelLayout() {
             {hotel.status === "SUSPENDED" ? "This hotel is suspended. Orders are paused until it is reactivated." : "This hotel has been closed."}
           </p>
         )}
-        <nav aria-label="Hotel sections" className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <ul className="flex gap-1 border-b border-stone-200">
+        <nav ref={tabs} aria-label="Hotel sections" className="no-scrollbar -mx-4 mb-5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          <ul className="inline-flex min-w-full gap-1 rounded-2xl bg-white/70 p-1 shadow-card ring-1 ring-stone-900/5 backdrop-blur sm:min-w-0">
             {links.map((l) => (
-              <li key={l.to}>
+              <li key={l.to} className="shrink-0">
                 <NavLink
                   to={l.to}
                   end={l.end}
                   className={({ isActive }) =>
                     cn(
-                      "inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium",
-                      isActive ? "border-brand-600 text-brand-700" : "border-transparent text-stone-600 hover:text-stone-900",
+                      "inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition duration-150 ease-soft",
+                      isActive
+                        ? "bg-brand-gradient text-white shadow-sm shadow-brand-900/25"
+                        : "text-stone-600 hover:bg-white hover:text-stone-900",
                     )
                   }
                 >
@@ -92,7 +107,9 @@ export function HotelLayout() {
             ))}
           </ul>
         </nav>
-        <Outlet />
+        <div key={pathname} className="animate-page-in">
+          <Outlet />
+        </div>
       </AppShell>
     </HotelContext.Provider>
   );

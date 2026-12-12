@@ -12,6 +12,7 @@ import com.example.qrorder.billing.repository.BillRepository;
 import com.example.qrorder.billing.repository.PaymentRepository;
 import com.example.qrorder.common.error.DomainException;
 import com.example.qrorder.common.error.ErrorCode;
+import com.example.qrorder.common.model.PaymentSource;
 import com.example.qrorder.common.security.Tokens;
 import com.example.qrorder.dining.model.DiningSession;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
@@ -98,7 +99,7 @@ public class PaymentService {
 
             Payment payment = new Payment(tenant.hotelId(), sessionId, bill.getId(), request.method(), amount,
                     clean(request.reference()), clean(request.note()), clean(request.payerLabel()), tenant.userId(),
-                    clock.instant(), idempotencyKey, requestHash);
+                    clock.instant(), idempotencyKey, requestHash, PaymentSource.DIRECT);
             try {
                 Payment saved = writer.record(payment, bill.getId(), paid);
                 releaser.releaseQuietly(session); // a payment may now cover orders that were being held

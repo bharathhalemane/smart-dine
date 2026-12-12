@@ -3,7 +3,7 @@ package com.example.qrorder.ordering.controller;
 import com.example.qrorder.dining.service.CustomerCookies;
 import com.example.qrorder.dining.service.CustomerSessionService;
 import com.example.qrorder.ordering.dto.OrderResponse;
-import com.example.qrorder.ordering.dto.PriceCartRequest;
+import com.example.qrorder.ordering.dto.PlaceOrderRequest;
 import com.example.qrorder.ordering.service.OrderPlacementService;
 import com.example.qrorder.ordering.service.CustomerOrderService;
 import jakarta.validation.Valid;
@@ -40,9 +40,9 @@ public class OrderController {
     public ResponseEntity<OrderResponse> place(
             @CookieValue(name = CustomerCookies.NAME, required = false) String cookie,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
-            @Valid @RequestBody PriceCartRequest request) {
+            @Valid @RequestBody PlaceOrderRequest request) {
         OrderPlacementService.Placement result =
-                placement.place(customers.resolve(cookie), idempotencyKey, request.lines());
+                placement.place(customers.resolve(cookie), idempotencyKey, request.lines(), request.paymentSource());
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .cacheControl(CacheControl.noStore())
                 .body(OrderResponse.from(result.order()));

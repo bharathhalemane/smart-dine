@@ -1,6 +1,8 @@
 package com.example.qrorder.billing.model;
 
 import java.time.Instant;
+
+import com.example.qrorder.common.model.PaymentSource;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
@@ -34,6 +36,7 @@ public class Payment {
     private Instant receivedAt;
     private String idempotencyKey;
     private String requestHash;
+    private PaymentSource paymentSource;
     private String voidedByUserId;
     private Instant voidedAt;
     private String voidReason;
@@ -58,6 +61,13 @@ public class Payment {
         this.requestHash = requestHash;
     }
 
+    public Payment(String hotelId, String diningSessionId, String billId, PaymentMethod method, long amountMinor,
+                   String reference, String note, String payerLabel, String receivedByUserId, Instant receivedAt,
+                   String idempotencyKey, String requestHash, PaymentSource paymentSource){
+            this(hotelId, diningSessionId, billId, method, amountMinor, reference, note, payerLabel, receivedByUserId, receivedAt, idempotencyKey, requestHash);
+            this.paymentSource = paymentSource;
+    }
+
     public String getId() { return id; }
     public String getHotelId() { return hotelId; }
     public String getDiningSessionId() { return diningSessionId; }
@@ -72,6 +82,7 @@ public class Payment {
     public Instant getReceivedAt() { return receivedAt; }
     public String getIdempotencyKey() { return idempotencyKey; }
     public String getRequestHash() { return requestHash; }
+    public PaymentSource getPaymentSource() { return paymentSource; }
     public String getVoidedByUserId() { return voidedByUserId; }
     public Instant getVoidedAt() { return voidedAt; }
     public String getVoidReason() { return voidReason; }

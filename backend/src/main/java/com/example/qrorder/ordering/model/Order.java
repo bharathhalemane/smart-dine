@@ -3,6 +3,8 @@ package com.example.qrorder.ordering.model;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.example.qrorder.common.model.PaymentSource;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
@@ -30,6 +32,7 @@ public class Order {
     private String customerLabel;    // snapshot: "Guest 2" or the name they chose
     private OrderStatus status = OrderStatus.PENDING;
     private String currency;
+    private PaymentSource paymentSource;
     private List<OrderLine> lines = new ArrayList<>();
     private List<OrderStatusChange> statusHistory = new ArrayList<>();
     private List<OrderLineReport> lineReports = new ArrayList<>();
@@ -53,6 +56,14 @@ public class Order {
                  long subtotalMinor, Instant createdAt) {
         this(hotelId, diningSessionId, tableId, tableNumber, customerSessionId, customerLabel, currency, lines,
                 subtotalMinor, null, null, createdAt);
+    }
+
+    public Order(String hotelId, String diningSessionId, String tableId, String tableNumber,
+                 String customerSessionId, String customerLabel, String currency, List<OrderLine> lines,
+                 long subtotalMinor, String idempotencyKey, String requestHash, Instant createdAt, PaymentSource paymentSource) {
+        this(hotelId, diningSessionId, tableId, tableNumber, customerSessionId, customerLabel, currency, lines,
+                subtotalMinor, idempotencyKey, requestHash, createdAt);
+        this.paymentSource = paymentSource;
     }
 
     public Order(String hotelId, String diningSessionId, String tableId, String tableNumber,
@@ -85,6 +96,7 @@ public class Order {
     public List<OrderStatusChange> getStatusHistory(){
         return statusHistory == null ? List.of() : List.copyOf(statusHistory);
     }
+    public PaymentSource getPaymentSource() { return paymentSource; }
     public String getCancelReason() { return cancelReason; }
     public Long getVersion() { return version; }
     public List<OrderLineReport> getLineReports() {
@@ -102,5 +114,4 @@ public class Order {
     public void holdForPayment() {
         this.status = OrderStatus.AWAITING_PAYMENT;
     }
-
 }

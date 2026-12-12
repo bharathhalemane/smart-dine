@@ -1,5 +1,6 @@
 package com.example.qrorder.ordering.service;
 
+import com.example.qrorder.common.model.PaymentSource;
 import com.example.qrorder.common.security.Tokens;
 import com.example.qrorder.ordering.dto.CartLine;
 import java.util.ArrayList;
@@ -15,7 +16,7 @@ public final class OrderRequestHash {
 
     private OrderRequestHash() {}
 
-    public static String of(List<CartLine> cart) {
+    public static String of(List<CartLine> cart, PaymentSource paymentSource) {
         StringBuilder canonical = new StringBuilder();
         for (CartLine line : cart) {
             List<String> options = line.optionIds() == null ? new ArrayList<>() : new ArrayList<>(line.optionIds());
@@ -27,6 +28,7 @@ public final class OrderRequestHash {
             part(canonical, String.valueOf(line.quantity()));
             part(canonical, line.note() == null ? "" : line.note().strip().replaceAll("\\s+", " "));
             canonical.append('|');
+            part(canonical, paymentSource.name());
         }
         return Tokens.sha256(canonical.toString());
     }
