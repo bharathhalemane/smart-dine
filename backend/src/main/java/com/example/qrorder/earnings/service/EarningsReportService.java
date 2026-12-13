@@ -83,6 +83,8 @@ public class EarningsReportService {
                         .append("type", "$type"))
                         .append("gross", new Document("$sum", "$grossMinor"))
                         .append("fee", new Document("$sum", "$feeMinor"))
+                        .append("platformFee", new Document("$sum", "$platformFeeMinor"))
+                        .append("orderTaxHeld", new Document("$sum", "$orderTaxHeldMinor"))
                         .append("commission", new Document("$sum", "$commissionMinor"))
                         .append("net", new Document("$sum", "$netMinor"))
                         .append("n", new Document("$sum", 1))));
@@ -93,37 +95,43 @@ public class EarningsReportService {
             Document id = row.get("_id", Document.class);
             String day = id.getString("day");
             EarningsEntryType type = EarningsEntryType.valueOf(id.getString("type"));
-            long[] acc = perDay.computeIfAbsent(day, k -> new long[6]);
+            long[] acc = perDay.computeIfAbsent(day, k -> new long[8]);
+            
             long gross = number(row, "gross");
             long net = number(row, "net");
+            
             acc[2] += number(row, "fee");
-            acc[3] += number(row, "commission");
+            acc[3] += number(row, "platformFee");
+            acc[4] += number(row, "orderTaxHeld");
+            acc[5] += number(row, "commission");
+
             switch (type) {
                 case ONLINE_PAYMENT -> {
                     acc[0] += gross;
-                    acc[5] += net;
+                    acc[7] += net;
                     payments += number(row, "n");
                 }
                 case REFUND -> {
                     acc[1] += -gross;
-                    acc[5] += net;
+                    acc[7] += net;
                 }
-                case PAYOUT -> acc[4] += -net;
+                case PLATFORM_FEE, PLATFORM_FEE_REVERSAL, ORDER_TAX_HELD, ORDER_TAX_RELEASE -> acc[7] += net;
+                case PAYOUT -> acc[6] += -net;
             }
         }
 
         List<EarningsSummary.Day> days = new ArrayList<>();
-        long[] total = new long[6];
+        long[] total = new long[8];
         for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
-            long[] acc = perDay.getOrDefault(d.toString(), new long[6]);
-            for (int i = 0; i < 6; i++) {
+            long[] acc = perDay.getOrDefault(d.toString(), new long[8]);
+            for (int i = 0; i < total.length; i++) {
                 total[i] += acc[i];
             }
-            days.add(new EarningsSummary.Day(d, acc[0], acc[1], acc[2], acc[3], acc[4], acc[5]));
+            days.add(new EarningsSummary.Day(d, acc[0], acc[1], acc[2], acc[3], acc[4], acc[5], acc[6], acc[7]));
         }
 
         EarningsSummary.Totals totals = new EarningsSummary.Totals(payments, total[0], total[1], total[2], total[3],
-                total[4], total[5]);
+                total[4], total[5], total[6], total[7]);
         long withoutFee = mongo.count(Query.query(Criteria.where("hotelId").is(hotelId)
                         .and("type").is(EarningsEntryType.ONLINE_PAYMENT).and("feeSource").ne(FeeSource.WEBHOOK)),
                 EarningsEntry.class);
@@ -166,7 +174,11 @@ public class EarningsReportService {
                 new Document("$group", new Document("_id",
                         new Document("hotelId", "$hotelId").append("type", "$type"))
                         .append("gross", new Document("$sum", "$grossMinor"))
-                        .append("net", new Document("$sum", "$netMinor"))));
+                        .append("fee", new Document("$sum", "$feeMinor"))
+                        .append("platformFee", new Document("$sum", "$platformFeeMinor"))
+                        .append("orderTaxHeld", new Document("$sum", "$orderTaxHeldMinor"))
+                        .append("net", new Document("$sum", "$netMinor"))
+                        ));
 
         Map<String, long[]> perHotel = new HashMap<>(); // collected, payouts, balance
         for (Document row : mongo.getCollection(mongo.getCollectionName(EarningsEntry.class)).aggregate(pipeline)) {
@@ -176,14 +188,17 @@ public class EarningsReportService {
                 continue;
             }
             EarningsEntryType type = EarningsEntryType.valueOf(id.getString("type"));
-            long[] acc = perHotel.computeIfAbsent(hotelId, k -> new long[3]);
+            long[] acc = perHotel.computeIfAbsent(hotelId, k -> new long[6]);
             long gross = number(row, "gross");
             long net = number(row, "net");
-            acc[2] += net;
+            acc[1] += number(row, "fee");
+            acc[2] += number(row, "platformFee");
+            acc[3] += number(row, "orderTaxHeld");
+            acc[5] += net;
             if (type == EarningsEntryType.ONLINE_PAYMENT) {
                 acc[0] += gross;
             } else if (type == EarningsEntryType.PAYOUT) {
-                acc[1] += -net;
+                acc[4] += -net;
             }
         }
 
@@ -206,7 +221,7 @@ public class EarningsReportService {
             long[] acc = perHotel.get(id);
             return new HotelBalanceRow(id, h == null ? null : h.getName(), h == null ? null : h.getSlug(),
                     h == null ? null : h.getCurrency(), custom.getOrDefault(id, props.defaultCommissionBps()),
-                    acc[0], acc[1], acc[2]);
+                    acc[0], acc[1], acc[2], acc[3], acc[4], acc[5]);
         }).toList();
         return PageResponse.of(items, page, size, ordered.size());
     }

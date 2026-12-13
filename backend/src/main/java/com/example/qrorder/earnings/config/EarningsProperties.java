@@ -6,7 +6,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties(prefix = "app.earnings")
 public record EarningsProperties (
     @DefaultValue("0") int defaultCommissionBps,
-    @DefaultValue("0") int fallbackFeeBps){
+    @DefaultValue("0") int fallbackFeeBps,
+    @DefaultValue("true") boolean holdOrderTax){
 }
     
     

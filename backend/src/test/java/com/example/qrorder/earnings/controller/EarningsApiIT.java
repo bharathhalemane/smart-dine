@@ -186,10 +186,12 @@ class EarningsApiIT extends AbstractIntegrationTest {
         long collected = ((Number) JsonPath.read(body, "$.totals.collectedMinor")).longValue();
         long refunded = ((Number) JsonPath.read(body, "$.totals.refundedMinor")).longValue();
         long fee = ((Number) JsonPath.read(body, "$.totals.feeMinor")).longValue();
+        long platformFee = ((Number) JsonPath.read(body, "$.totals.platformFeeMinor")).longValue();
+        long orderTaxHeld = ((Number) JsonPath.read(body, "$.totals.orderTaxHeldMinor")).longValue();
         long commission = ((Number) JsonPath.read(body, "$.totals.commissionMinor")).longValue();
         long payouts = ((Number) JsonPath.read(body, "$.totals.payoutsMinor")).longValue();
         long balance = ((Number) JsonPath.read(body, "$.balanceMinor")).longValue();
-        assertThat(balance).isEqualTo(collected - refunded - fee - commission - payouts);
+        assertThat(balance).isEqualTo(collected - refunded - fee - platformFee - orderTaxHeld - commission - payouts);
     }
 
     @Test

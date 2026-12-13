@@ -54,4 +54,20 @@ class EarningsEntryTest {
         assertThat(EarningsEntry.keyOf(EarningsEntryType.ONLINE_PAYMENT, "h2", "p1")).isNotEqualTo(original.getUniqueKey());
         assertThat(EarningsEntry.keyOf(EarningsEntryType.ONLINE_PAYMENT, "h1", "p2")).isNotEqualTo(original.getUniqueKey());
     }
+    
+    @Test
+void aNewRefundDoesNotReverseTheRazorpayFee() {
+    EarningsEntry original = EarningsEntry.onlinePayment(
+            "h1", "p2", "b1", "s1", "pay_2", "INR",
+            52_618, 1_242, 118, 2_500, FeeSource.WEBHOOK, AT, AT);
+
+    EarningsEntry refund = EarningsEntry.reversalOf(
+            original, "Provider refund", AT.plusSeconds(60), AT);
+
+    assertThat(original.getNetMinor()).isEqualTo(51_376);
+    assertThat(refund.getGrossMinor()).isEqualTo(-52_618);
+    assertThat(refund.getFeeMinor()).isZero();
+    assertThat(refund.getNetMinor()).isEqualTo(-52_618);
+    assertThat(original.getNetMinor() + refund.getNetMinor()).isEqualTo(-1_242);
+}
 }

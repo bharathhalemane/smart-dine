@@ -77,7 +77,7 @@ public class PaymentWriter {
         Payment saved = mongo.insert(payment);
         if (viaPlatform && saved.getMethod() == PaymentMethod.ONLINE) {
             ledger.recordOnlineCapture(saved.getHotelId(), saved.getId(), saved.getBillId(), saved.getDiningSessionId(),
-                    saved.getReference(), saved.getAmountMinor(), gatewayFeeMinor, saved.getReceivedAt());
+                    saved.getReference(), saved.getAmountMinor(), updated, expectedPaid, gatewayFeeMinor, saved.getReceivedAt());
         }
         events.publishEvent(new BillChanged(saved.getHotelId(), saved.getDiningSessionId(), "PAYMENT_RECORDED"));
         return saved;

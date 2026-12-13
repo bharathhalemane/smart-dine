@@ -34,6 +34,10 @@ public class EarningsEntry {
     private String currency;
     private long grossMinor;
     private long feeMinor;
+    private long platformFeeMinor;
+    private long orderTaxHeldMinor;
+    private long platformFeeShareMinor;
+    private long orderTaxShareMinor;    
     private long commissionMinor;
     private long netMinor;
     private FeeSource feeSource;
@@ -71,6 +75,63 @@ public class EarningsEntry {
         e.createdAt = now;
         return e;
     }
+    
+    public static EarningsEntry onlinePayment(
+        String hotelId, String paymentId, String billId, String diningSessionId,
+        String providerPaymentId, String currency, long grossMinor, long gatewayFeeMinor,
+        long platformFeeShareMinor, long orderTaxShareMinor, FeeSource feeSource,
+        Instant occurredAt, Instant now) {
+
+        EarningsEntry e = new EarningsEntry();
+        e.uniqueKey = keyOf(EarningsEntryType.ONLINE_PAYMENT, hotelId, paymentId);
+        e.hotelId = hotelId;
+        e.type = EarningsEntryType.ONLINE_PAYMENT;
+        e.paymentId = paymentId;
+        e.billId = billId;
+        e.diningSessionId = diningSessionId;
+        e.providerPaymentId = providerPaymentId;
+        e.currency = currency;
+        e.grossMinor = grossMinor;
+        e.feeMinor = gatewayFeeMinor;
+        e.platformFeeShareMinor = platformFeeShareMinor;
+        e.orderTaxShareMinor = orderTaxShareMinor;
+        e.commissionMinor = 0;
+        e.commissionBps = null;
+        // Fee and tax are separate bill-level ledger rows, so don't subtract them here.
+        e.netMinor = grossMinor - gatewayFeeMinor;
+        e.feeSource = feeSource;
+        e.occurredAt = occurredAt;
+        e.createdAt = now;
+        return e;
+    }
+    
+    public static EarningsEntry billComponent(
+      String hotelId, String billId, String diningSessionId, String currency, EarningsEntryType type, long deltaMinor, int billRevision, String reason, Instant occurredAt, Instant now){
+        boolean feeType = type == EarningsEntryType.PLATFORM_FEE || type == EarningsEntryType.PLATFORM_FEE_REVERSAL;
+        boolean taxType = type == EarningsEntryType.ORDER_TAX_HELD || type == EarningsEntryType.ORDER_TAX_RELEASE;
+        
+        if(!feeType && !taxType){
+          throw new IllegalArgumentException("Entry type is not a bill component");
+        }
+        if(deltaMinor == 0){
+          throw new IllegalArgumentException("Bill component change must not be zero");
+        }
+        
+        EarningsEntry e  = new EarningsEntry();
+        e.uniqueKey = keyOf(type, hotelId, billId + ":" + billRevision);
+        e.hotelId = hotelId;
+        e.type = type;
+        e.billId = billId;
+        e.diningSessionId = diningSessionId;
+        e.currency = currency;
+        e.platformFeeMinor = feeType ? deltaMinor : 0;
+        e.orderTaxHeldMinor = taxType ? deltaMinor : 0;
+        e.netMinor = -deltaMinor;
+        e.reason = reason;
+        e.occurredAt = occurredAt;
+        e.createdAt = now;
+        return e;
+      }
 
     /** Undoes an online payment in full: every amount is the negative of the original. */
     public static EarningsEntry reversalOf(EarningsEntry original, String reason, Instant occurredAt, Instant now) {
@@ -84,9 +145,19 @@ public class EarningsEntry {
         e.providerPaymentId = original.providerPaymentId;
         e.currency = original.currency;
         e.grossMinor = -original.grossMinor;
-        e.feeMinor = -original.feeMinor;
         e.commissionMinor = -original.commissionMinor;
-        e.netMinor = -original.netMinor;
+        e.platformFeeShareMinor = -original.platformFeeShareMinor;
+        e.orderTaxShareMinor = -original.orderTaxShareMinor;
+
+        if (original.commissionBps != null) {
+            // Preserve reversal behavior for older commission-based entries.
+            e.feeMinor = -original.feeMinor;
+            e.netMinor = -original.netMinor;
+        } else {
+            // A new refund does not erase Razorpay's fee unless the provider confirms a fee refund.
+            e.feeMinor = 0;
+            e.netMinor = -original.grossMinor;
+        }
         e.feeSource = original.feeSource;
         e.commissionBps = original.commissionBps;
         e.reason = reason;
@@ -129,6 +200,10 @@ public class EarningsEntry {
     public String getCurrency() { return currency; }
     public long getGrossMinor() { return grossMinor; }
     public long getFeeMinor() { return feeMinor; }
+    public long getPlatformFeeMinor() { return platformFeeMinor; }
+    public long getOrderTaxHeldMinor() { return orderTaxHeldMinor; }
+    public long getPlatformFeeShareMinor() { return platformFeeShareMinor; }
+    public long getOrderTaxShareMinor() { return orderTaxShareMinor; }
     public long getCommissionMinor() { return commissionMinor; }
     public long getNetMinor() { return netMinor; }
     public FeeSource getFeeSource() { return feeSource; }

@@ -67,7 +67,8 @@ public class PayoutService {
         }
         EarningsEntry earned = entries.findByUniqueKey(EarningsEntry.keyOf(EarningsEntryType.ONLINE_PAYMENT, hotelId, paymentId))
                 .orElseThrow(() -> new IllegalStateException("No earnings entry for payment " + paymentId));
-        long amount = earned.getNetMinor();
+        long amount = earned.getGrossMinor() - earned.getFeeMinor() - earned.getPlatformFeeShareMinor() - earned.getOrderTaxShareMinor();
+          
         Instant now = clock.instant();
 
         PayoutTransfer transfer;

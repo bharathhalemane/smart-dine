@@ -12,7 +12,9 @@ import com.example.qrorder.billing.provider.SecretBox;
 import com.example.qrorder.billing.service.PaymentAccountResolver;
 import com.example.qrorder.dining.model.DiningSession;
 import com.example.qrorder.earnings.model.EarningsEntry;
+import com.example.qrorder.earnings.model.EarningsEntryType;
 import com.example.qrorder.earnings.model.FeeSource;
+import com.example.qrorder.common.model.PaymentSource;
 import com.example.qrorder.earnings.repository.EarningsEntryRepository;
 import com.example.qrorder.menu.model.Diet;
 import com.example.qrorder.ordering.model.Order;
@@ -71,13 +73,13 @@ class PlatformAccountIT extends AbstractIntegrationTest {
         hotelId = mongo.insert(new Hotel("plat-hotel", "Plat Hotel", "x", null, "Asia/Kolkata", "INR", now)).getId();
         String sessionId = mongo.insert(new DiningSession(hotelId, "t-1", "T1", now)).getId();
         Order order = mongo.insert(new Order(hotelId, sessionId, "t-1", "T1", "cust-x", "Guest 1", "INR",
-                List.of(new OrderLine("item-x", "Naan", Diet.VEG, null, null, List.of(), 10_000L, 1, 10_000L, null)),
-                10_000L, null, null, now));
+                List.of(new OrderLine("item-x", "Naan", Diet.VEG, null, null, List.of(), 10_118L, 1, 10_118L, null)),
+                10_118L, null, null, now, PaymentSource.PLATFORM_PAID, 118L));
         mongo.updateFirst(Query.query(Criteria.where("_id").is(order.getId())),
                 new Update().set("status", OrderStatus.DELIVERED), Order.class);
 
         OnlinePayment attempt = new OnlinePayment(new org.bson.types.ObjectId().toHexString(), hotelId, sessionId,
-                "T1", "cust-x", "Guest 1", 10_000, "INR", "razorpay", "order_p1", "idem-key-0123456789", "h", now);
+                "T1", "cust-x", "Guest 1", 10_118, "INR", "razorpay", "order_p1", "idem-key-0123456789", "h", now);
         attempt.markPlatformAccount();
         attemptId = mongo.insert(attempt).getId();
     }
@@ -107,10 +109,24 @@ class PlatformAccountIT extends AbstractIntegrationTest {
 
         assertThat(statusOfAttempt()).isEqualTo(OnlinePaymentStatus.CAPTURED);
         assertThat(payments()).isEqualTo(1);
-        EarningsEntry entry = earnings.findAll().get(0);
+                List<EarningsEntry> allEntries = earnings.findAll();
+
+        EarningsEntry entry = allEntries.stream()
+                .filter(e -> e.getType() == EarningsEntryType.ONLINE_PAYMENT)
+                .findFirst()
+                .orElseThrow();
+
         assertThat(entry.getHotelId()).isEqualTo(hotelId);
+        assertThat(entry.getGrossMinor()).isEqualTo(10_118);
         assertThat(entry.getFeeMinor()).isEqualTo(236);
         assertThat(entry.getFeeSource()).isEqualTo(FeeSource.WEBHOOK);
+        assertThat(entry.getPlatformFeeShareMinor()).isEqualTo(118);
+        assertThat(entry.getOrderTaxShareMinor()).isZero();
+        assertThat(entry.getCommissionMinor()).isZero();
+
+        assertThat(allEntries.stream()
+                .filter(e -> e.getType() == EarningsEntryType.PLATFORM_FEE)
+                .count()).isEqualTo(1L);
     }
 
     @Test
@@ -118,8 +134,16 @@ class PlatformAccountIT extends AbstractIntegrationTest {
         hook("/api/v1/webhooks/razorpay-platform", PLATFORM_WHSEC, BODY).andExpect(status().isOk());
         hook("/api/v1/webhooks/razorpay-platform", PLATFORM_WHSEC, BODY).andExpect(status().isOk());
 
-        assertThat(payments()).isEqualTo(1);
-        assertThat(earnings.count()).isEqualTo(1);
+                assertThat(payments()).isEqualTo(1);
+
+        List<EarningsEntry> allEntries = earnings.findAll();
+
+        assertThat(allEntries.stream()
+                .filter(e -> e.getType() == EarningsEntryType.ONLINE_PAYMENT)
+                .count()).isEqualTo(1L);
+        assertThat(allEntries.stream()
+                .filter(e -> e.getType() == EarningsEntryType.PLATFORM_FEE)
+                .count()).isEqualTo(1L);
     }
 
     @Test

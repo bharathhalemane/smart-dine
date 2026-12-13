@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bson.Document;
+import com.example.qrorder.earnings.service.EarningsLedger;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -45,6 +47,7 @@ import org.springframework.stereotype.Service;
  * stored bill is frozen. Discounts are staff input and live on the bill itself.
  */
 @Service
+@Transactional
 public class BillService {
 
     private static final int MAX_DISCOUNTS = 10;
@@ -58,12 +61,13 @@ public class BillService {
     private final ObjectProvider<OrderReleaseService> releaser;
     private final ApplicationEventPublisher events;
     private final MongoTemplate mongo;
+    private final EarningsLedger ledger;
     private final Clock clock;
 
     public BillService(BillRepository bills, DiningSessionRepository sessions, OrderRepository orders,
                        HotelLookupService hotels, BillingSettingsService settings,
                        PaymentSettingsService paymentSettings, ObjectProvider<OrderReleaseService> releaser,
-                       ApplicationEventPublisher events,MongoTemplate mongo, Clock clock) {
+                       ApplicationEventPublisher events,MongoTemplate mongo, EarningsLedger ledger, Clock clock) {
         this.bills = bills;
         this.sessions = sessions;
         this.orders = orders;
@@ -73,6 +77,7 @@ public class BillService {
         this.settings = settings;
         this.events = events;
         this.mongo = mongo;
+        this.ledger = ledger;
         this.clock = clock;
     }
 
@@ -192,7 +197,10 @@ public class BillService {
         if (existing != null && existing.matches(snapshot)) {
             return existing;
         }
-        return store(session, snapshot);
+        
+        Bill saved = store(session, snapshot);
+        ledger.syncBillComponents(existing, saved);
+        return saved;
     }
 
     /**

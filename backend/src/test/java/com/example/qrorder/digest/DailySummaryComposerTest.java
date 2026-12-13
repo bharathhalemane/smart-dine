@@ -14,7 +14,7 @@ class DailySummaryComposerTest {
     private final LocalDate day = LocalDate.of(2026, 11, 11);
 
     private EarningsSummary summary(long payments, long collected, long refunded, long payouts) {
-        EarningsSummary.Totals totals = new EarningsSummary.Totals(payments, collected, refunded, 236, 200, payouts, 9_564);
+        EarningsSummary.Totals totals = new EarningsSummary.Totals(payments, collected, refunded, 236, 0, 0, 200, payouts, 9_564);
         return new EarningsSummary("h", "INR", "Asia/Kolkata", day, day, totals, 123_456, 0, List.of());
     }
 

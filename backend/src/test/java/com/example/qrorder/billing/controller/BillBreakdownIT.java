@@ -16,6 +16,8 @@ import com.example.qrorder.dining.model.SessionStatus;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
 import com.example.qrorder.identity.model.User;
 import com.example.qrorder.identity.repository.UserRepository;
+import com.example.qrorder.earnings.model.EarningsEntry;
+import com.example.qrorder.earnings.model.EarningsEntryType;
 import com.example.qrorder.menu.model.Diet;
 import com.example.qrorder.ordering.model.Order;
 import com.example.qrorder.ordering.model.OrderLine;
@@ -247,6 +249,32 @@ class BillBreakdownIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.platformFeeMinor").value(0))
                 .andExpect(jsonPath("$.lines.length()").value(2))
                 .andExpect(jsonPath("$.totalMinor").value(115500));
+                
+                        List<EarningsEntry> hotelEntries = mongo.find(
+                Query.query(Criteria.where("hotelId").is(hotelId)),
+                EarningsEntry.class);
+
+        List<EarningsEntry> feeEntries = hotelEntries.stream()
+                .filter(entry -> entry.getType() == EarningsEntryType.PLATFORM_FEE
+                        || entry.getType() == EarningsEntryType.PLATFORM_FEE_REVERSAL)
+                .toList();
+
+        assertThat(feeEntries).hasSize(2);
+        assertThat(feeEntries).extracting(EarningsEntry::getType)
+                .containsExactlyInAnyOrder(
+                        EarningsEntryType.PLATFORM_FEE,
+                        EarningsEntryType.PLATFORM_FEE_REVERSAL);
+        assertThat(feeEntries).extracting(EarningsEntry::getPlatformFeeMinor)
+                .containsExactlyInAnyOrder(118L, -118L);
+        assertThat(feeEntries).extracting(EarningsEntry::getNetMinor)
+                .containsExactlyInAnyOrder(-118L, 118L);
+
+        List<EarningsEntry> taxEntries = hotelEntries.stream()
+                .filter(entry -> entry.getType() == EarningsEntryType.ORDER_TAX_HELD)
+                .toList();
+
+        assertThat(taxEntries).hasSize(1);
+        assertThat(taxEntries.get(0).getOrderTaxHeldMinor()).isEqualTo(5500);
     }
 
     // ---------- service charge and tax ----------

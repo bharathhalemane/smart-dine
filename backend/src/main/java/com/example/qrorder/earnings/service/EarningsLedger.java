@@ -1,5 +1,6 @@
 package com.example.qrorder.earnings.service;
 
+import com.example.qrorder.billing.model.Bill;
 import com.example.qrorder.earnings.config.EarningsProperties;
 import com.example.qrorder.earnings.model.EarningsEntry;
 import com.example.qrorder.earnings.model.EarningsEntryType;
@@ -91,23 +92,124 @@ public class EarningsLedger {
         return entries.save(EarningsEntry.onlinePayment(hotelId, paymentId, billId, diningSessionId, providerPaymentId,
                 hotel.getCurrency(), grossMinor, fee, commission, source, bps, occurredAt, clock.instant()));
     }
+    
+    public void syncBillComponents(Bill before, Bill after) {
+    long oldFee = before == null ? 0 : before.getPlatformFeeMinor();
+    long feeDelta = after.getPlatformFeeMinor() - oldFee;
+    recordBillComponentDelta(after, feeDelta, true);
+
+    long oldTax = props.holdOrderTax() && before != null ? before.getTaxMinor() : 0;
+    long newTax = props.holdOrderTax() ? after.getTaxMinor() : 0;
+    long taxDelta = newTax - oldTax;
+    recordBillComponentDelta(after, taxDelta, false);
+}
+
+private void recordBillComponentDelta(Bill bill, long deltaMinor, boolean fee) {
+    if (deltaMinor == 0) {
+        return;
+    }
+
+    EarningsEntryType type;
+    if (fee) {
+        type = deltaMinor > 0
+                ? EarningsEntryType.PLATFORM_FEE
+                : EarningsEntryType.PLATFORM_FEE_REVERSAL;
+    } else {
+        type = deltaMinor > 0
+                ? EarningsEntryType.ORDER_TAX_HELD
+                : EarningsEntryType.ORDER_TAX_RELEASE;
+    }
+
+    String key = EarningsEntry.keyOf(type, bill.getHotelId(),
+            bill.getId() + ":" + bill.getRevision());
+    if (entries.findByUniqueKey(key).isPresent()) {
+        return;
+    }
+
+    try {
+        entries.save(EarningsEntry.billComponent(
+                bill.getHotelId(), bill.getId(), bill.getDiningSessionId(), bill.getCurrency(),
+                type, deltaMinor, bill.getRevision(), "Bill components updated",
+                clock.instant(), clock.instant()));
+    } catch (DuplicateKeyException duplicateDelivery) {
+        entries.findByUniqueKey(key).orElseThrow(() -> duplicateDelivery);
+    }
+}
+
+
+    public EarningsEntry recordOnlineCapture(
+        String hotelId, String paymentId, String billId, String diningSessionId,
+        String providerPaymentId, long grossMinor, Bill bill, long paidBeforeMinor,
+        Long gatewayFeeMinor, Instant occurredAt) {
+
+        if (grossMinor <= 0) {
+            throw new IllegalArgumentException("An online payment must be more than zero");
+        }
+        if (gatewayFeeMinor != null && gatewayFeeMinor < 0) {
+            throw new IllegalArgumentException("The gateway fee cannot be negative");
+        }
+        if (bill == null || !billId.equals(bill.getId()) || !hotelId.equals(bill.getHotelId())) {
+            throw new IllegalArgumentException("Bill does not match the payment");
+        }
+
+        Optional<EarningsEntry> existing = entries.findByUniqueKey(
+                EarningsEntry.keyOf(EarningsEntryType.ONLINE_PAYMENT, hotelId, paymentId));
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+
+        long gatewayFee;
+        FeeSource source;
+        if (gatewayFeeMinor != null) {
+            gatewayFee = gatewayFeeMinor;
+            source = FeeSource.WEBHOOK;
+        } else if (props.fallbackFeeBps() > 0) {
+            gatewayFee = EarningsMath.bps(grossMinor, props.fallbackFeeBps());
+            source = FeeSource.ESTIMATE;
+        } else {
+            gatewayFee = 0;
+            source = FeeSource.UNKNOWN;
+        }
+
+        long platformFeeShare = EarningsMath.allocateBillComponent(
+                bill.getPlatformFeeMinor(), bill.getTotalMinor(), paidBeforeMinor, grossMinor);
+        long orderTaxShare = props.holdOrderTax()
+                ? EarningsMath.allocateBillComponent(
+                        bill.getTaxMinor(), bill.getTotalMinor(), paidBeforeMinor, grossMinor)
+                : 0;
+
+        return entries.save(EarningsEntry.onlinePayment(
+                hotelId, paymentId, billId, diningSessionId, providerPaymentId, bill.getCurrency(),
+                grossMinor, gatewayFee, platformFeeShare, orderTaxShare, source, occurredAt, clock.instant()));
+    }
 
     /**
      * An online payment was refunded or voided. Empty if that payment has no ledger entry (it was not an online payment,
      * or it was made before the ledger existed). Safe to call twice.
      */
-    public Optional<EarningsEntry> recordReversal(String hotelId, String paymentId, String reason, Instant occurredAt) {
+    public Optional<EarningsEntry> recordReversal(
+        String hotelId, String paymentId, String reason, Instant occurredAt) {
+
         Optional<EarningsEntry> original = entries.findByUniqueKey(
                 EarningsEntry.keyOf(EarningsEntryType.ONLINE_PAYMENT, hotelId, paymentId));
         if (original.isEmpty()) {
             return Optional.empty();
         }
-        Optional<EarningsEntry> done = entries.findByUniqueKey(
-                EarningsEntry.keyOf(EarningsEntryType.REFUND, hotelId, paymentId));
-        if (done.isPresent()) {
-            return done;
+
+        String refundKey = EarningsEntry.keyOf(EarningsEntryType.REFUND, hotelId, paymentId);
+        Optional<EarningsEntry> existing = entries.findByUniqueKey(refundKey);
+        if (existing.isPresent()) {
+            return existing;
         }
-        return Optional.of(entries.save(EarningsEntry.reversalOf(original.get(), reason, occurredAt, clock.instant())));
+
+        try {
+            EarningsEntry refund = entries.save(EarningsEntry.reversalOf(
+                    original.get(), reason, occurredAt, clock.instant()));
+            return Optional.of(refund);
+        } catch (DuplicateKeyException duplicateDelivery) {
+            return Optional.of(entries.findByUniqueKey(refundKey)
+                    .orElseThrow(() -> duplicateDelivery));
+        }
     }
 
     /** Money was sent to the hotel. Safe to call twice for the same payoutId (a repeated webhook). */

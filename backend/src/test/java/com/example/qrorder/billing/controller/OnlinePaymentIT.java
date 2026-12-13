@@ -25,6 +25,8 @@ import com.example.qrorder.dining.repository.CustomerSessionRepository;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
 import com.example.qrorder.identity.model.User;
 import com.example.qrorder.identity.repository.UserRepository;
+import com.example.qrorder.earnings.model.EarningsEntry;
+import com.example.qrorder.earnings.model.EarningsEntryType;
 import com.example.qrorder.menu.model.Diet;
 import com.example.qrorder.menu.model.MenuCategory;
 import com.example.qrorder.menu.model.MenuItem;
@@ -445,7 +447,19 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         signedWebhook(body).andExpect(status().isOk()); // the provider delivers again
 
         assertThat(paidOnBill()).isEqualTo(27118);
-        List<Payment> recorded = payments.findAll();
+                List<Payment> recorded = payments.findAll();
+        assertThat(recorded).hasSize(1);
+
+        String localPaymentId = recorded.get(0).getId();
+        List<EarningsEntry> captureEntries = mongo.find(
+                        Query.query(Criteria.where("hotelId").is(hotelId)),
+                        EarningsEntry.class)
+                .stream()
+                .filter(entry -> entry.getType() == EarningsEntryType.ONLINE_PAYMENT
+                        && localPaymentId.equals(entry.getPaymentId()))
+                .toList();
+
+        assertThat(captureEntries).isEmpty();
         assertThat(recorded).hasSize(1);
         assertThat(recorded.get(0).getMethod()).isEqualTo(PaymentMethod.ONLINE);
         assertThat(recorded.get(0).getReference()).isEqualTo("pay_1");

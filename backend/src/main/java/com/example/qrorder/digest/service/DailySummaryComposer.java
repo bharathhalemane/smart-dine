@@ -20,7 +20,7 @@ public class DailySummaryComposer {
     /** True when there is anything worth telling the owner about for that day. */
     public boolean hasActivity(EarningsSummary summary) {
         EarningsSummary.Totals t = summary.totals();
-        return t.payments() > 0 || t.refundedMinor() != 0 || t.payoutsMinor() != 0;
+        return t.payments() > 0 || t.refundedMinor() != 0 || t.payoutsMinor() != 0 || t.platformFeeMinor() != 0 || t.orderTaxHeldMinor() != 0;
     }
 
     /**
@@ -40,7 +40,9 @@ public class DailySummaryComposer {
         body.append("Collected from guests:    ").append(money(t.collectedMinor(), c)).append('\n');
         body.append("Refunded to guests:       ").append(money(t.refundedMinor(), c)).append('\n');
         body.append("Razorpay fees:            ").append(money(t.feeMinor(), c)).append('\n');
-        body.append("Platform commission:      ").append(money(t.commissionMinor(), c)).append('\n');
+        body.append("Platform fees:            ").append(money(t.platformFeeMinor(), c)).append('\n');
+        body.append("Order tax held:           ").append(money(t.orderTaxHeldMinor(), c)).append('\n');
+        body.append("Legacy commission:        ").append(money(t.commissionMinor(), c)).append('\n');
         body.append("Your share for the day:   ").append(money(t.netEarnedMinor(), c)).append('\n');
         body.append("Paid out to you:          ").append(money(t.payoutsMinor(), c)).append('\n');
         body.append("Still to be paid to you:  ").append(money(summary.balanceMinor(), c)).append("\n\n");

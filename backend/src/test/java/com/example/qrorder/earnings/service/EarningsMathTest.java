@@ -8,6 +8,15 @@ import org.junit.jupiter.api.Test;
 class EarningsMathTest {
 
     @Test
+    void allocatesBillFeeAcrossPaymentsWithoutLosingPaise() {
+        long first = EarningsMath.allocateBillComponent(118, 10_000, 0, 3_333);
+        long second = EarningsMath.allocateBillComponent(118, 10_000, 3_333, 3_333);
+        long third = EarningsMath.allocateBillComponent(118, 10_000, 6_666, 3_334);
+
+        assertThat(first + second + third).isEqualTo(118);
+    }
+    
+    @Test
     void takesBasisPointsOfAnAmount() {
         assertThat(EarningsMath.bps(10_000, 200)).isEqualTo(200);   // 2% of 100.00
         assertThat(EarningsMath.bps(10_000, 0)).isZero();
