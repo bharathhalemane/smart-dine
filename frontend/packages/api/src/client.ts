@@ -144,8 +144,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
         isSignedIn: () => accessToken !== null,
 
         async reachable(): Promise<boolean> {
-            try {
-                const response = await send("GET", "/api/v1/auth/me", {}, false);
+            try {                
                 return true;
             } catch {
                 return false;

@@ -72,3 +72,19 @@ export type {
     AddOnOptionInput,
     VariantInput
 } from "./menu";
+
+export { orderFlowApi} from "./order-flow";
+export type {
+    CartLine,
+    CustomerOrder,
+    KitchenOrder,
+    OrderStatus,
+    PaymentSource,
+    PricedCart,
+    PublicMenu,
+    ScanResult,
+    PublicMenuItem,
+    OrderAuditEntry,
+    OrderAuditLineReport,
+    StaffOrderDetail,
+} from "./order-flow";

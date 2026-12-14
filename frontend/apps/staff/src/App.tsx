@@ -22,6 +22,7 @@ import { TablesPage } from "./tables/TablesPage";
 import { TableQrPage } from "./tables/TableQrPage";
 import { QrSheetPage } from "./tables/QrSheetPage";
 
+import { KitchenPage } from "./kitchen/KitchenPage";
 
 import { MenuPage } from "./menu/MenuPage";
 import { AvailabilityPage } from "./menu/AvailabilityPage";
@@ -46,6 +47,7 @@ export function App() {
         <Route path="/h/:hotelId" element={<HotelLayout/> }>
           <Route index element={<Overview />} />
           <Route path="menu" element={<MenuPage />} />
+          <Route path="kitchen" element={<KitchenPage />} />
           <Route path="menu/items/new" element={<ItemEditor />} />
           <Route path="menu/items/:itemId" element={<ItemEditor />} />
           <Route path="availability" element={ <AvailabilityPage />} />

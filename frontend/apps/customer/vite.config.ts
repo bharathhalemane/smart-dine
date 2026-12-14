@@ -10,6 +10,7 @@ export default defineConfig({
   base: "/",
   plugins: [react(), tailwindcss()],
   server: {
+    host: true,
     port: 5174,
     strictPort: true,
     proxy: {

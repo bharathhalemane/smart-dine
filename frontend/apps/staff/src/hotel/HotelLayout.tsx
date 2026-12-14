@@ -59,6 +59,7 @@ export function HotelLayout() {
     ...(value.can("TOGGLE_AVAILABILITY") ? [{ to: "availability", label: "Availability", end: false, icon: ToggleRight }] : []),
     ...(value.can("MANAGE_TABLES") ? [{ to: "tables", label: "Tables", end: false, icon: QrCode }] : []),
     ...(value.can("MANAGE_STAFF") ? [{ to: "staff", label: "Staff", end: false, icon: Users }] : []),
+    ...(value.can("KITCHEN_OPERATE") ? [{to: "kitchen", label: "Kitchen", end: false, icon: UtensilsCrossed}]: []),
     ...(value.isOwner ? [{ to: "settings", label: "Settings", end: false, icon: Settings }] : []),
   ];
 
