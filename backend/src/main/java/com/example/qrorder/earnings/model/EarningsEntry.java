@@ -40,6 +40,10 @@ public class EarningsEntry {
     private long orderTaxShareMinor;    
     private long commissionMinor;
     private long netMinor;
+    private long routeFeeMinor;
+    private long routeTaxMinor;
+    private String payoutTransferId;
+    private String providerTransferId;
     private FeeSource feeSource;
     private Integer commissionBps;
     private String reason;
@@ -100,6 +104,39 @@ public class EarningsEntry {
         // Fee and tax are separate bill-level ledger rows, so don't subtract them here.
         e.netMinor = grossMinor - gatewayFeeMinor;
         e.feeSource = feeSource;
+        e.occurredAt = occurredAt;
+        e.createdAt = now;
+        return e;
+    }
+
+    public static EarningsEntry routeTransferFee(
+            String hotelId,
+            String payoutTransferId,
+            String providerTransferId,
+            String currency,
+            long feeMinor,
+            long taxMinor,
+            Instant occurredAt,
+            Instant now) {
+
+        if (payoutTransferId == null || payoutTransferId.isBlank()) {
+            throw new IllegalArgumentException("payoutTransferId is required");
+        }
+        if (feeMinor < 0 || taxMinor < 0) {
+            throw new IllegalArgumentException("Route fee and tax cannot be negative");
+        }
+
+        EarningsEntry e = new EarningsEntry();
+        e.uniqueKey = keyOf(EarningsEntryType.ROUTE_TRANSFER_FEE, hotelId, payoutTransferId);
+        e.hotelId = hotelId;
+        e.type = EarningsEntryType.ROUTE_TRANSFER_FEE;
+        e.payoutTransferId = payoutTransferId;
+        e.providerTransferId = providerTransferId;
+        e.currency = currency;
+        e.routeFeeMinor = feeMinor;
+        e.routeTaxMinor = taxMinor;
+        e.netMinor = -Math.addExact(feeMinor, taxMinor);
+        e.reason = "Razorpay Route transfer fee and tax";
         e.occurredAt = occurredAt;
         e.createdAt = now;
         return e;
@@ -206,6 +243,10 @@ public class EarningsEntry {
     public long getOrderTaxShareMinor() { return orderTaxShareMinor; }
     public long getCommissionMinor() { return commissionMinor; }
     public long getNetMinor() { return netMinor; }
+    public String getPayoutTransferId() { return payoutTransferId; }
+    public String getProviderTransferId() { return providerTransferId; }
+    public long getRouteFeeMinor() { return routeFeeMinor; }
+    public long getRouteTaxMinor() { return routeTaxMinor; }
     public FeeSource getFeeSource() { return feeSource; }
     public Integer getCommissionBps() { return commissionBps; }
     public String getReason() { return reason; }

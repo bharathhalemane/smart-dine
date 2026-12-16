@@ -63,6 +63,19 @@ services:
       mailpit:
         condition: service_started
 
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:5173" # Staff
+      - "5174:5174" # Customer
+      - "5175:5175" # Admin
+    environment:
+      VITE_BACKEND_URL: http://app:8080
+    depends_on:
+      app:
+        condition: service_started
+
 volumes:
   mongo-data:
   minio-data:

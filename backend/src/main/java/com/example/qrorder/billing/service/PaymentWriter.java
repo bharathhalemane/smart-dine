@@ -106,7 +106,7 @@ public class PaymentWriter {
         if (voided.getMethod() == PaymentMethod.ONLINE) {
             // a refunded online payment: the hotel gives back its share (the ledger ignores anything that was never online)
             ledger.recordReversal(hotelId, voided.getId(), reason, now);
-            payouts.markPaymentRefunded(voided.getId()); // cancels an unsent transfer, flags a sent one
+            payouts.markPaymentRefunded(hotelId, voided.getId()); // cancels an unsent transfer, flags a sent one
         }
         events.publishEvent(new BillChanged(voided.getHotelId(), voided.getDiningSessionId(), "PAYMENT_VOIDED"));
         return voided;

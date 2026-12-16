@@ -117,6 +117,7 @@ public class EarningsReportService {
                 }
                 case PLATFORM_FEE, PLATFORM_FEE_REVERSAL, ORDER_TAX_HELD, ORDER_TAX_RELEASE -> acc[7] += net;
                 case PAYOUT -> acc[6] += -net;
+                case ROUTE_TRANSFER_FEE -> acc[7] += net;
             }
         }
 

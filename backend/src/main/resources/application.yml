@@ -76,7 +76,7 @@ app:
     ttl: 7d
     link-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
   qr:
-    customer-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
+    customer-base-url: ${APP_QR_CUSTOMER_BASE_URL:http://localhost:5174}
   customer:
     cookie-secure: false      # true in production (HTTPS)
     cookie-same-site: Lax

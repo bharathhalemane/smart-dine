@@ -1,9 +1,25 @@
 package com.example.qrorder.payout.gateway;
 
+import java.util.List;
 import com.example.qrorder.billing.provider.ProviderCredentials;
 
 /** Sends money from the platform's Razorpay balance to a hotel's linked account, out of one captured payment. */
 public interface RouteGateway {
+
+
+    record SettlementTransfer(
+            String providerTransferId,
+            String payoutTransferReference,
+            String status,
+            String settlementStatus,
+            long amountMinor,
+            String currency,
+            long feeMinor,
+            long taxMinor) {}
+
+    List<SettlementTransfer> transfersForSettlement(
+            ProviderCredentials credentials,
+            String recipientSettlementId);
 
     /** Razorpay answered and refused (4xx). Nothing was transferred. */
     class Rejected extends RuntimeException {

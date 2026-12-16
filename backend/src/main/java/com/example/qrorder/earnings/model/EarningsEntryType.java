@@ -7,5 +7,6 @@ public enum EarningsEntryType {
     ORDER_TAX_HELD,
     ORDER_TAX_RELEASE,
     REFUND,
-    PAYOUT
+    PAYOUT,
+    ROUTE_TRANSFER_FEE
 }

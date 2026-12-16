@@ -9,6 +9,7 @@ import com.example.qrorder.payout.gateway.RouteGateway;
 import com.example.qrorder.payout.model.HotelPayoutAccount;
 import com.example.qrorder.payout.model.PayoutTransfer;
 import com.example.qrorder.payout.model.TransferStatus;
+import com.example.qrorder.payout.model.PayoutScheduleLock;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.time.Duration;
@@ -42,16 +43,18 @@ public class PayoutService {
     private final EarningsLedger ledger;
     private final RouteGateway gateway;
     private final PlatformRazorpayProperties platform;
+    private final PayoutScheduleMutex payoutMutex;
     private final Clock clock;
 
     public PayoutService(MongoTemplate mongo, EarningsEntryRepository entries, EarningsLedger ledger,
-                         RouteGateway gateway, PlatformRazorpayProperties platform, Clock clock) {
+                         RouteGateway gateway, PlatformRazorpayProperties platform, Clock clock, PayoutScheduleMutex payoutMutex) {
         this.mongo = mongo;
         this.entries = entries;
         this.ledger = ledger;
         this.gateway = gateway;
         this.platform = platform;
         this.clock = clock;
+        this.payoutMutex = payoutMutex;
     }
 
     // ---------- create and send ----------
@@ -65,26 +68,69 @@ public class PayoutService {
         if (existing.isPresent()) {
             return existing.get();
         }
-        EarningsEntry earned = entries.findByUniqueKey(EarningsEntry.keyOf(EarningsEntryType.ONLINE_PAYMENT, hotelId, paymentId))
-                .orElseThrow(() -> new IllegalStateException("No earnings entry for payment " + paymentId));
-        long amount = earned.getGrossMinor() - earned.getFeeMinor() - earned.getPlatformFeeShareMinor() - earned.getOrderTaxShareMinor();
-          
-        Instant now = clock.instant();
 
+        PayoutScheduleLock lock = payoutMutex.acquire(hotelId);
         PayoutTransfer transfer;
-        if (amount < RAZORPAY_MINIMUM_MINOR) {
-            transfer = new PayoutTransfer(hotelId, paymentId, providerPaymentId, Math.max(0, amount), earned.getCurrency(),
-                    TransferStatus.SKIPPED, "The hotel's share is below Razorpay's minimum transfer", now);
-        } else {
-            transfer = new PayoutTransfer(hotelId, paymentId, providerPaymentId, amount, earned.getCurrency(),
-                    TransferStatus.PENDING, null, now);
-        }
         try {
-            transfer = mongo.insert(transfer);
-        } catch (DuplicateKeyException raced) {
-            return find(paymentId).orElseThrow(() -> raced);
+            existing = find(paymentId);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+
+            EarningsEntry earned = entries.findByUniqueKey(
+                            EarningsEntry.keyOf(EarningsEntryType.ONLINE_PAYMENT, hotelId, paymentId))
+                    .orElseThrow(() -> new IllegalStateException(
+                            "No earnings entry for payment " + paymentId));
+
+            long reservedMinor = reservedTransferMinor(hotelId);
+            long payableBalance = Math.max(
+                    0,
+                    Math.subtractExact(ledger.balanceMinor(hotelId), reservedMinor));
+            long availableFromThisCapture = Math.max(
+                    0,
+                    earned.getGrossMinor() - earned.getFeeMinor());
+
+            long amount = Math.min(payableBalance, availableFromThisCapture);
+            Instant now = clock.instant();
+
+            if (amount < RAZORPAY_MINIMUM_MINOR) {
+                transfer = new PayoutTransfer(
+                        hotelId, paymentId, providerPaymentId, 0, earned.getCurrency(),
+                        TransferStatus.SKIPPED,
+                        "No transferable balance of at least ₹1; remaining balance carries forward",
+                        now);
+            } else {
+                transfer = new PayoutTransfer(
+                        hotelId, paymentId, providerPaymentId, amount, earned.getCurrency(),
+                        TransferStatus.PENDING, null, now);
+            }
+
+            try {
+                transfer = mongo.insert(transfer);
+            } catch (DuplicateKeyException raced) {
+                return find(paymentId).orElseThrow(() -> raced);
+            }
+        } finally {
+            payoutMutex.releaseWhenDone(lock);
         }
-        return transfer.getStatus() == TransferStatus.PENDING ? sendOne(transfer.getId()) : transfer;
+
+        return transfer.getStatus() == TransferStatus.PENDING
+                ? sendOne(transfer.getId())
+                : transfer;
+    }
+
+    private long reservedTransferMinor(String hotelId) {
+        // Keep failed transfers reserved until an admin retries them; reallocating them could pay twice.
+        List<PayoutTransfer> unsettled = mongo.find(
+                Query.query(Criteria.where("hotelId").is(hotelId)
+                        .and("status").nin(TransferStatus.PROCESSED, TransferStatus.SKIPPED)),
+                PayoutTransfer.class);
+
+        long reservedMinor = 0;
+        for (PayoutTransfer transfer : unsettled) {
+            reservedMinor = Math.addExact(reservedMinor, transfer.getAmountMinor());
+        }
+        return reservedMinor;
     }
 
     /** Tries to send one PENDING transfer. Returns its state afterwards. Never throws for a Razorpay problem. */
@@ -154,48 +200,185 @@ public class PayoutService {
 
     /** transfer.processed or transfer.failed. entity is payload.transfer.entity. Safe to receive twice. */
     public void onTransferEvent(String event, JsonNode entity) {
-        String providerId = entity.path("id").asText("");
-        String reference = entity.path("notes").path("reference").asText(""); // our transfer id, sent with the request
-        PayoutTransfer transfer = reference.isEmpty() ? null : mongo.findById(reference, PayoutTransfer.class);
-        if (transfer == null && !providerId.isEmpty()) {
-            transfer = mongo.findOne(Query.query(Criteria.where("providerTransferId").is(providerId)), PayoutTransfer.class);
-        }
-        if (transfer == null) {
-            return; // not one of ours
-        }
-        Instant now = clock.instant();
-
-        if (entity.path("amount").asLong(-1) != transfer.getAmountMinor()) {
-            mongo.updateFirst(Query.query(Criteria.where("id").is(transfer.getId())
-                            .and("status").nin(TransferStatus.PROCESSED, TransferStatus.SKIPPED)),
-                    new Update().set("status", TransferStatus.NEEDS_REVIEW).set("updatedAt", now)
-                            .set("note", "Razorpay reports a different amount than we sent: check the dashboard"),
-                    PayoutTransfer.class);
-            log.error("Transfer {} amount differs from Razorpay's {}", transfer.getId(), providerId);
+        if (!"transfer.processed".equals(event) && !"transfer.failed".equals(event)) {
             return;
         }
 
-        switch (event) {
-            case "transfer.processed" -> {
-                mongo.updateFirst(Query.query(Criteria.where("id").is(transfer.getId())
-                                .and("status").ne(TransferStatus.PROCESSED)),
-                        new Update().set("status", TransferStatus.PROCESSED).set("providerTransferId", providerId)
-                                .set("note", "Processed by Razorpay").set("updatedAt", now).unset("lockedUntil"),
-                        PayoutTransfer.class);
-                // always: a replay after a crash still completes the ledger. The call is idempotent.
-                ledger.recordPayout(transfer.getHotelId(), transfer.getId(), transfer.getAmountMinor(),
-                        "Transfer " + providerId, now);
+        String providerId = entity.path("id").asText("");
+        String reference = entity.path("notes").path("reference").asText("");
+
+        PayoutTransfer transfer = reference.isBlank()
+                ? null
+                : mongo.findById(reference, PayoutTransfer.class);
+
+        // Supports webhook retries after the Razorpay transfer ID has been saved locally.
+        if (transfer == null && !providerId.isBlank()) {
+            transfer = mongo.findOne(
+                    Query.query(Criteria.where("providerTransferId").is(providerId)),
+                    PayoutTransfer.class);
+        }
+
+        // Ignore events that do not match one of our transfers.
+        if (transfer == null) {
+            return;
+        }
+
+        String payoutTransferId = transfer.getId();
+        PayoutScheduleLock lock = payoutMutex.acquire(transfer.getHotelId());
+
+        try {
+            transfer = mongo.findById(payoutTransferId, PayoutTransfer.class);
+            if (transfer == null) {
+                return;
             }
-            case "transfer.failed" -> {
-                String why = entity.path("error").path("description").asText("Razorpay reported the transfer failed");
-                mongo.updateFirst(Query.query(Criteria.where("id").is(transfer.getId()).and("status")
-                                .in(TransferStatus.SENDING, TransferStatus.SENT, TransferStatus.NEEDS_REVIEW)),
-                        new Update().set("status", TransferStatus.FAILED).set("providerTransferId", providerId)
-                                .set("note", why.length() > 200 ? why.substring(0, 200) : why)
-                                .set("updatedAt", now).unset("lockedUntil"),
+
+            Instant now = clock.instant();
+
+            if (entity.path("amount").asLong(-1) != transfer.getAmountMinor()) {
+                mongo.updateFirst(
+                        Query.query(Criteria.where("id").is(transfer.getId())
+                                .and("status").nin(TransferStatus.PROCESSED, TransferStatus.SKIPPED)),
+                        new Update()
+                                .set("status", TransferStatus.NEEDS_REVIEW)
+                                .set("updatedAt", now)
+                                .set("note", "Razorpay reports a different amount than we sent: check the dashboard")
+                                .unset("lockedUntil"),
+                        PayoutTransfer.class);
+
+                log.error("Transfer {} amount differs from Razorpay's {}", transfer.getId(), providerId);
+                return;
+            }
+
+            switch (event) {
+                case "transfer.processed" -> {
+                    // Idempotent, so a repeated webhook can finish a previously interrupted update.
+                    ledger.recordPayout(
+                            transfer.getHotelId(),
+                            transfer.getId(),
+                            transfer.getAmountMinor(),
+                            "Transfer " + providerId,
+                            now);
+
+                    mongo.updateFirst(
+                            Query.query(Criteria.where("id").is(transfer.getId())
+                                    .and("status").ne(TransferStatus.PROCESSED)),
+                            new Update()
+                                    .set("status", TransferStatus.PROCESSED)
+                                    .set("providerTransferId", providerId)
+                                    .set("note", "Processed by Razorpay")
+                                    .set("updatedAt", now)
+                                    .unset("lockedUntil"),
+                            PayoutTransfer.class);
+                }
+
+                case "transfer.failed" -> {
+                    String why = entity.path("error").path("description")
+                            .asText("Razorpay reported the transfer failed");
+
+                    mongo.updateFirst(
+                            Query.query(Criteria.where("id").is(transfer.getId())
+                                    .and("status").in(
+                                            TransferStatus.SENDING,
+                                            TransferStatus.SENT,
+                                            TransferStatus.NEEDS_REVIEW)),
+                            new Update()
+                                    .set("status", TransferStatus.FAILED)
+                                    .set("providerTransferId", providerId)
+                                    .set("note", why.length() > 200 ? why.substring(0, 200) : why)
+                                    .set("updatedAt", now)
+                                    .unset("lockedUntil"),
+                            PayoutTransfer.class);
+                }
+
+                default -> {
+                    // Filtered above.
+                }
+            }
+        } finally {
+            payoutMutex.releaseWhenDone(lock);
+        }
+    }
+
+    public void reconcileRouteSettlement(String recipientSettlementId) {
+        if (!platform.enabled()) {
+            throw new IllegalStateException("Platform Razorpay credentials are not configured");
+        }
+
+        List<RouteGateway.SettlementTransfer> settledTransfers =
+                gateway.transfersForSettlement(platform.credentials(), recipientSettlementId);
+
+        for (RouteGateway.SettlementTransfer settled : settledTransfers) {
+            if (!"processed".equalsIgnoreCase(settled.status())
+                    || !"settled".equalsIgnoreCase(settled.settlementStatus())) {
+                continue;
+            }
+
+            PayoutTransfer transfer = settled.payoutTransferReference().isBlank()
+                    ? null
+                    : mongo.findById(settled.payoutTransferReference(), PayoutTransfer.class);
+
+            if (transfer == null) {
+                transfer = mongo.findOne(
+                        Query.query(Criteria.where("providerTransferId")
+                                .is(settled.providerTransferId())),
                         PayoutTransfer.class);
             }
-            default -> { /* not a transfer event we use */ }
+
+            // Ignore transfers that were not created by this application.
+            if (transfer == null) {
+                continue;
+            }
+
+            String localTransferId = transfer.getId();
+            PayoutScheduleLock lock = payoutMutex.acquire(transfer.getHotelId());
+
+            try {
+                transfer = mongo.findById(localTransferId, PayoutTransfer.class);
+                if (transfer == null) {
+                    continue;
+                }
+
+                boolean amountMatches = transfer.getAmountMinor() == settled.amountMinor();
+                boolean currencyMatches = transfer.getCurrency() != null
+                        && transfer.getCurrency().equalsIgnoreCase(settled.currency());
+                boolean providerIdMatches = transfer.getProviderTransferId() == null
+                        || transfer.getProviderTransferId().isBlank()
+                        || transfer.getProviderTransferId().equals(settled.providerTransferId());
+
+                if (!amountMatches || !currencyMatches || !providerIdMatches
+                        || transfer.getStatus() == TransferStatus.SKIPPED) {
+                    throw new IllegalStateException(
+                            "Razorpay settlement does not match local transfer " + localTransferId);
+                }
+
+                Instant now = clock.instant();
+
+                ledger.recordPayout(
+                        transfer.getHotelId(),
+                        transfer.getId(),
+                        transfer.getAmountMinor(),
+                        "Transfer " + settled.providerTransferId(),
+                        now);
+
+                mongo.updateFirst(
+                        Query.query(Criteria.where("id").is(transfer.getId())
+                                .and("status").ne(TransferStatus.SKIPPED)),
+                        new Update()
+                                .set("status", TransferStatus.PROCESSED)
+                                .set("providerTransferId", settled.providerTransferId())
+                                .set("note", "Processed and settled by Razorpay")
+                                .set("updatedAt", now)
+                                .unset("lockedUntil"),
+                        PayoutTransfer.class);
+
+                recordReconciledRouteFee(
+                        transfer.getId(),
+                        settled.feeMinor(),
+                        settled.taxMinor(),
+                        now);
+            } finally {
+                payoutMutex.releaseWhenDone(lock);
+            }
         }
     }
 
@@ -204,16 +387,39 @@ public class PayoutService {
      * pulled back from the hotel's linked account in the Razorpay dashboard. Runs inside the refund's transaction.
      */
     public void markPaymentRefunded(String paymentId) {
-        Instant now = clock.instant();
-        mongo.updateFirst(Query.query(Criteria.where("paymentId").is(paymentId).and("status").is(TransferStatus.PENDING)),
-                new Update().set("status", TransferStatus.SKIPPED).set("updatedAt", now)
-                        .set("note", "The payment was refunded before this was sent"),
-                PayoutTransfer.class);
-        mongo.updateFirst(Query.query(Criteria.where("paymentId").is(paymentId).and("status")
-                        .in(TransferStatus.SENDING, TransferStatus.SENT, TransferStatus.PROCESSED, TransferStatus.NEEDS_REVIEW)),
-                new Update().set("reversalDue", true).set("updatedAt", now)
-                        .set("note", "Refunded: reverse this transfer in the Razorpay dashboard"),
-                PayoutTransfer.class);
+        PayoutTransfer transfer = find(paymentId).orElse(null);
+        if (transfer != null) {
+            markPaymentRefunded(transfer.getHotelId(), paymentId);
+        }
+    }
+
+    public void markPaymentRefunded(String hotelId, String paymentId) {
+        PayoutScheduleLock lock = payoutMutex.acquire(hotelId);
+        try {
+            Instant now = clock.instant();
+
+            mongo.updateFirst(
+                    Query.query(Criteria.where("paymentId").is(paymentId)
+                            .and("status").is(TransferStatus.PENDING)),
+                    new Update().set("status", TransferStatus.SKIPPED)
+                            .set("updatedAt", now)
+                            .set("note", "The payment was refunded before this was sent"),
+                    PayoutTransfer.class);
+
+            mongo.updateFirst(
+                    Query.query(Criteria.where("paymentId").is(paymentId)
+                            .and("status").in(
+                                    TransferStatus.SENDING,
+                                    TransferStatus.SENT,
+                                    TransferStatus.PROCESSED,
+                                    TransferStatus.NEEDS_REVIEW)),
+                    new Update().set("reversalDue", true)
+                            .set("updatedAt", now)
+                            .set("note", "Refunded: reverse this transfer in the Razorpay dashboard"),
+                    PayoutTransfer.class);
+        } finally {
+            payoutMutex.releaseWhenDone(lock);
+        }
     }
 
     // ---------- helpers ----------
@@ -240,5 +446,31 @@ public class PayoutService {
                 Query.query(Criteria.where("id").is(claimed.getId()).and("status").is(TransferStatus.SENDING)), update,
                 FindAndModifyOptions.options().returnNew(true), PayoutTransfer.class);
         return done != null ? done : mongo.findById(claimed.getId(), PayoutTransfer.class);
+    }
+
+    public void recordReconciledRouteFee(
+            String payoutTransferId,
+            long feeMinor,
+            long taxMinor,
+            Instant occurredAt) {
+
+        PayoutTransfer transfer = mongo.findById(payoutTransferId, PayoutTransfer.class);
+        if (transfer == null) {
+            throw new IllegalArgumentException("Unknown payout transfer");
+        }
+        if (transfer.getStatus() != TransferStatus.PROCESSED
+                || transfer.getProviderTransferId() == null
+                || transfer.getProviderTransferId().isBlank()) {
+            throw new IllegalStateException("Route fee can only be recorded for a processed transfer");
+        }
+
+        ledger.recordRouteTransferFee(
+                transfer.getHotelId(),
+                transfer.getId(),
+                transfer.getProviderTransferId(),
+                transfer.getCurrency(),
+                feeMinor,
+                taxMinor,
+                occurredAt);
     }
 }

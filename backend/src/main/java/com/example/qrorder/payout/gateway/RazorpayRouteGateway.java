@@ -6,12 +6,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +32,100 @@ public class RazorpayRouteGateway implements RouteGateway {
                                 @Value("${app.payments.razorpay.base-url:https://api.razorpay.com}") String baseUrl) {
         this.json = json;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+    }
+
+    @Override
+    public List<SettlementTransfer> transfersForSettlement(
+            ProviderCredentials credentials,
+            String recipientSettlementId) {
+
+        if (recipientSettlementId == null || recipientSettlementId.isBlank()) {
+            throw new IllegalArgumentException("recipientSettlementId is required");
+        }
+
+        String basic = Base64.getEncoder().encodeToString(
+                (credentials.keyId() + ":" + credentials.keySecret())
+                        .getBytes(StandardCharsets.UTF_8));
+
+        String encodedSettlementId =
+                URLEncoder.encode(recipientSettlementId, StandardCharsets.UTF_8);
+
+        int pageSize = 100;
+        int skip = 0;
+        List<SettlementTransfer> transfers = new ArrayList<>();
+
+        while (true) {
+            URI uri = URI.create(baseUrl + "/v1/transfers?recipient_settlement_id="
+                    + encodedSettlementId + "&count=" + pageSize + "&skip=" + skip);
+
+            HttpResponse<String> response;
+            try {
+                HttpRequest request = HttpRequest.newBuilder(uri)
+                        .timeout(Duration.ofSeconds(15))
+                        .header("Authorization", "Basic " + basic)
+                        .GET()
+                        .build();
+
+                response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            } catch (ConnectException | HttpConnectTimeoutException e) {
+                throw new Unreachable("Could not connect to Razorpay settlement API", e);
+            } catch (IOException e) {
+                throw new Uncertain("Razorpay settlement lookup did not complete", e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new Uncertain("Interrupted during Razorpay settlement lookup", e);
+            }
+
+            if (response.statusCode() / 100 != 2) {
+                throw new Uncertain(
+                        "Razorpay settlement lookup answered HTTP " + response.statusCode()
+                                + ": " + describe(response.body()),
+                        null);
+            }
+
+            JsonNode items;
+            try {
+                items = json.readTree(response.body()).path("items");
+            } catch (IOException e) {
+                throw new Uncertain("Unreadable Razorpay settlement response", e);
+            }
+
+            if (!items.isArray()) {
+                throw new Uncertain("Razorpay settlement response has no transfer list", null);
+            }
+
+            int returned = items.size();
+            for (JsonNode item : items) {
+                String id = item.path("id").asText("");
+                long amount = item.path("amount").asLong(-1);
+                long fees = item.path("fees").asLong(-1);
+                long tax = item.path("tax").asLong(-1);
+
+                if (id.isBlank() || amount < 0 || fees < 0 || tax < 0) {
+                    throw new Uncertain(
+                            "Razorpay settlement transfer is missing its ID, amount, fee, or tax",
+                            null);
+                }
+
+                transfers.add(new SettlementTransfer(
+                        id,
+                        item.path("notes").path("reference").asText(""),
+                        item.path("status").asText(item.path("transfer_status").asText("")),
+                        item.path("settlement_status").asText(""),
+                        amount,
+                        item.path("currency").asText(""),
+                        fees,
+                        tax));
+            }
+
+            if (returned < pageSize) {
+                break;
+            }
+
+            skip = Math.addExact(skip, returned);
+        }
+
+        return List.copyOf(transfers);
     }
 
     @Override
@@ -88,4 +184,5 @@ public class RazorpayRouteGateway implements RouteGateway {
             return "";
         }
     }
+
 }

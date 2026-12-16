@@ -97,6 +97,22 @@ public class OnlinePaymentWebhookService {
             payouts.onTransferEvent(event, root.path("payload").path("transfer").path("entity"));
             return;
         }
+        if ("settlement.processed".equals(event)) {
+            String settlementId = root.path("payload")
+                    .path("settlement")
+                    .path("entity")
+                    .path("id")
+                    .asText("");
+
+            if (settlementId.isBlank()) {
+                throw new DomainException(
+                        ErrorCode.VALIDATION_FAILED,
+                        "Settlement webhook is missing its settlement ID");
+            }
+
+            payouts.reconcileRouteSettlement(settlementId);
+            return;
+        }
         dispatch(root, null);
     }
 

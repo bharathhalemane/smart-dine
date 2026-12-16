@@ -12,6 +12,8 @@ import com.example.qrorder.tenancy.model.Hotel;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.List;
+import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -42,6 +44,19 @@ public class EarningsLedger {
     public int commissionBps(String hotelId) {
         return settings.findByHotelId(hotelId).map(EarningsSettings::getCommissionBps)
                 .orElse(props.defaultCommissionBps());
+    }
+
+    public long balanceMinor(String hotelId){
+        List<Document> pipeline = List.of(
+                new Document("$match", new Document("hotelId", hotelId)),
+                new Document("$group", new Document("_id", null).append("balance", new Document("$sum", "$netMinor")))
+        );
+
+        for(Document row: mongo.getCollection(mongo.getCollectionName(EarningsEntry.class)).aggregate(pipeline)){
+            Object balance = row.get("balance");
+            return balance instanceof Number ? ((Number) balance).longValue() : 0;
+        }
+        return 0;
     }
 
     /**
@@ -228,6 +243,32 @@ private void recordBillComponentDelta(Bill bill, long deltaMinor, boolean fee) {
                     occurredAt, clock.instant()));
         } catch (DuplicateKeyException twoWebhooksAtOnce) {
             return entries.findByUniqueKey(key).orElseThrow(() -> twoWebhooksAtOnce);
+        }
+    }
+
+    public EarningsEntry recordRouteTransferFee(
+            String hotelId,
+            String payoutTransferId,
+            String providerTransferId,
+            String currency,
+            long feeMinor,
+            long taxMinor,
+            Instant occurredAt) {
+
+        String key = EarningsEntry.keyOf(
+                EarningsEntryType.ROUTE_TRANSFER_FEE, hotelId, payoutTransferId);
+
+        Optional<EarningsEntry> existing = entries.findByUniqueKey(key);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+
+        try {
+            return entries.save(EarningsEntry.routeTransferFee(
+                    hotelId, payoutTransferId, providerTransferId, currency,
+                    feeMinor, taxMinor, occurredAt, clock.instant()));
+        } catch (DuplicateKeyException duplicateDelivery) {
+            return entries.findByUniqueKey(key).orElseThrow(() -> duplicateDelivery);
         }
     }
 }
