@@ -3,6 +3,7 @@ import { hotels } from "../api";
 import { HotelForm } from "./HotelForm";
 import { StaffPermissions } from "./StaffPermissions";
 import { useHotel } from "./HotelContext";
+import { RouteOnboardingCard } from "../payout/RouteOnboardingCard";
 
 export const Settings = () => {
     const { hotel, isOwner, setHotel } = useHotel();
@@ -18,7 +19,8 @@ export const Settings = () => {
                     onSubmit={async (v) => setHotel(await hotels.update(hotel.id, { name: v.name, address: v.address, timezone: v.timezone }))}
                 />
             </Card>
-            <StaffPermissions />        
+            <StaffPermissions /> 
+            <RouteOnboardingCard key={hotel.id} hotelId={hotel.id} />
         </div>
     );
 }

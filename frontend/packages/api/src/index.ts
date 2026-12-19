@@ -88,3 +88,13 @@ export type {
     OrderAuditLineReport,
     StaffOrderDetail,
 } from "./order-flow";
+
+export {routeOnboardingApi} from "./payout-onboarding";
+
+export type {
+    RouteAddressInput,
+    RouteOnboardingApi,
+    RouteOnboardingStatus,
+    RouteOnboardingView,
+    StartRouteOnboardingInput,
+} from "./payout-onboarding";

@@ -15,6 +15,7 @@ export default defineConfig({
     pool: "threads",
   },
   server: {
+    host: true,
     port: 5173,
     strictPort: true,
     proxy: {
