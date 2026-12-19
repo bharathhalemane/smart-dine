@@ -14,6 +14,7 @@ import com.example.qrorder.common.error.ErrorCode;
 import com.example.qrorder.common.model.PaymentSource;
 import com.example.qrorder.dining.model.DiningSession;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
+import com.example.qrorder.payout.service.RouteOnboardingService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.qrorder.payout.service.PayoutService;
@@ -45,6 +46,7 @@ public class OnlinePaymentWebhookService {
     private final PaymentProviders providers;
     private final OnlinePaymentRepository attempts;
     private final DiningSessionRepository sessions;
+    private final RouteOnboardingService routeOnboarding;
     private final BillService bills;
     private final PaymentWriter writer;
     private final MongoTemplate mongo;
@@ -58,12 +60,13 @@ public class OnlinePaymentWebhookService {
     public OnlinePaymentWebhookService(ProviderConfigService providerConfigs,PaymentAccountResolver accounts,
                                        PaymentProviders providers,                                       OnlinePaymentRepository attempts, DiningSessionRepository sessions,
                                        BillService bills, PaymentWriter writer, MongoTemplate mongo,
-                                       ObjectMapper json, Clock clock, OrderReleaseService releaser, PayoutService payouts                                   ) {
+                                       ObjectMapper json, Clock clock, OrderReleaseService releaser, PayoutService payouts, RouteOnboardingService routeOnboarding) {
         this.providerConfigs = providerConfigs;
         this.accounts = accounts;
         this.providers = providers;
         this.attempts = attempts;
         this.sessions = sessions;
+        this.routeOnboarding = routeOnboarding;
         this.bills = bills;
         this.writer = writer;
         this.mongo = mongo;
@@ -93,6 +96,26 @@ public class OnlinePaymentWebhookService {
         }
         JsonNode root = parse(rawBody);
         String event = root.path("event").asText("");
+
+        if(event.startsWith("product.route.")){
+            JsonNode product = root.path("payload")
+                    .path("merchant_product")
+                    .path("entity");
+
+            String linkedAccountId = product.path("merchant_id").asText("");
+            if(linkedAccountId.isBlank()){
+                linkedAccountId = root.path("account_id").asText("");
+            }
+
+            routeOnboarding.handleWebhook(
+                    event,
+                    linkedAccountId,
+                    product.path("id").asText(""),
+                    product.path("activation_status").asText("")
+            );
+
+            return;
+        }
         if (event.startsWith("transfer.")) {
             payouts.onTransferEvent(event, root.path("payload").path("transfer").path("entity"));
             return;

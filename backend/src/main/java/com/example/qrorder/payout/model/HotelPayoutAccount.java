@@ -16,6 +16,22 @@ public class HotelPayoutAccount {
     private String hotelId;
 
     private String linkedAccountId;
+
+    private String onboardingLinkedAccountId;
+    private String onboardingReferenceId;
+    private String onboardingStakeholderId;
+    private String routeProductId;
+    private String providerAccountStatus;
+    private String providerActivationStatus;
+    private RouteOnboardingStatus onboardingStatus;
+    private String onboardingLastError;
+    private String onboardingRequestedBy;
+    private String onboardingUpdatedBy;
+    private Instant onboardingTermsAcceptedAt;
+    private Instant onboardingStartedAt;
+    private Instant onboardingUpdatedAt;
+    private Instant onboardingLockUntil;
+
     private String updatedBy;
     private Instant updatedAt;
 
@@ -24,6 +40,20 @@ public class HotelPayoutAccount {
     public String getId() { return id; }
     public String getHotelId() { return hotelId; }
     public String getLinkedAccountId() { return linkedAccountId; }
+    public String getOnboardingLinkedAccountId() { return onboardingLinkedAccountId; }
+    public String getOnboardingReferenceId() { return onboardingReferenceId; }
+    public String getOnboardingStakeholderId() { return onboardingStakeholderId; }
+    public String getRouteProductId() { return routeProductId; }
+    public String getProviderAccountStatus() { return providerAccountStatus; }
+    public String getProviderActivationStatus() { return providerActivationStatus; }
+    public RouteOnboardingStatus getOnboardingStatus() { return onboardingStatus; }
+    public String getOnboardingLastError() { return onboardingLastError; }
+    public String getOnboardingRequestedBy() { return onboardingRequestedBy; }
+    public String getOnboardingUpdatedBy() { return onboardingUpdatedBy; }
+    public Instant getOnboardingTermsAcceptedAt(){ return onboardingTermsAcceptedAt; }
+    public Instant getOnboardingStartedAt(){ return onboardingStartedAt; }
+    public Instant getOnboardingUpdatedAt(){ return onboardingUpdatedAt; }
+    public Instant getOnboardingLockUntil(){ return onboardingLockUntil; }
     public String getUpdatedBy() { return updatedBy; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

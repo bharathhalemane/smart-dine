@@ -1,6 +1,7 @@
 package com.example.qrorder.payout.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -50,7 +51,10 @@ public record StartRouteOnboardingRequest(
         Owner owner,
 
         @NotNull @Valid
-        SettlementAccount settlementAccount) {
+        SettlementAccount settlementAccount,
+
+        @AssertTrue(message = "Accept the Razorpay Route terms before continuing")
+        boolean routeTermsAccepted) {
 
     public record Address(
             @NotBlank @Size(max = 100) String street1,
