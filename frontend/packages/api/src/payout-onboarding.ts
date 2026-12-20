@@ -10,12 +10,32 @@ export type RouteOnboardingStatus =
     | "REQUESTING_ROUTE_PRODUCT"
     | "ROUTE_REQUESTED"
     | "UPDATING_SETTLEMENT"
+    | "RESUBMITTING_CLARIFICATION"
     | "UNDER_REVIEW"
     | "NEEDS_CLARIFICATION"
     | "ACTIVATED"
     | "SUSPENDED"
     | "NEEDS_MANUAL_REVIEW"
     | "MANUALLY_LINKED";
+
+export interface RouteOnboardingRequirement{
+    fieldReference: string;
+    resolutionUrl: string;
+    reasonCode: string;
+    description: string;
+    status: string;
+}
+
+export interface RouteOnboardingView{
+    hotelId: string;
+    linkedAccountId: string | null;
+    status: RouteOnboardingStatus;
+    providerActivationStatus: string | null;
+    message: string | null;
+    startedAt: string | null;
+    updatedAt: string | null;
+    requirements: RouteOnboardingRequirement[];
+}
 
 export interface RouteAddressInput {
     street1: string;
@@ -55,15 +75,6 @@ export interface StartRouteOnboardingInput {
     routeTermsAccepted: boolean;
 }
 
-export interface RouteOnboardingView {
-    hotelId: string;
-    linkedAccountId: string | null;
-    status: RouteOnboardingStatus;
-    providerActivationStatus: string | null;
-    message: string | null;
-    startedAt: string | null;
-    updatedAt: string | null;
-}
 
 export const routeOnboardingApi = (api: ApiClient) => {
     const base = (hotelId: string) =>
@@ -75,6 +86,14 @@ export const routeOnboardingApi = (api: ApiClient) => {
 
         start: (hotelId: string, input: StartRouteOnboardingInput) =>
             api.post<RouteOnboardingView>(base(hotelId), { body: input }),
+
+        resubmitClarification: (
+            hotelId: string,
+            input: StartRouteOnboardingInput,
+        ) => api.post<RouteOnboardingView>(
+            `${base(hotelId)}/clarification`,
+            {body: input },
+        ),
     };
 };
 

@@ -8,6 +8,7 @@ import com.example.qrorder.payout.dto.StartRouteOnboardingRequest;
 import com.example.qrorder.payout.gateway.RouteGateway;
 import com.example.qrorder.payout.gateway.RouteOnboardingGateway;
 import com.example.qrorder.payout.model.HotelPayoutAccount;
+import com.example.qrorder.payout.model.RouteOnboardingRequirement;
 import com.example.qrorder.payout.model.RouteOnboardingStatus;
 import com.example.qrorder.tenancy.context.TenantContext;
 import com.example.qrorder.tenancy.model.HotelRole;
@@ -22,7 +23,9 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -189,7 +192,8 @@ public class RouteOnboardingService {
                 case CREATING_ACCOUNT,
                      CREATING_STAKEHOLDER,
                      REQUESTING_ROUTE_PRODUCT,
-                     UPDATING_SETTLEMENT -> {
+                     UPDATING_SETTLEMENT,
+                     RESUBMITTING_CLARIFICATION -> {
                     Instant lockUntil = account.getOnboardingLockUntil();
 
                     if(lockUntil != null && lockUntil.isAfter(clock.instant())){
@@ -421,7 +425,8 @@ public class RouteOnboardingService {
             String event,
             String linkedAccountId,
             String productId,
-            String providerActivationStatus){
+            String providerActivationStatus,
+            List<RouteOnboardingRequirement> requirements){
 
         RouteOnboardingStatus nextStatus = switch (event) {
             case "product.route.under_review" -> RouteOnboardingStatus.UNDER_REVIEW;
@@ -454,6 +459,7 @@ public class RouteOnboardingService {
                 .set("onboardingStatus", nextStatus)
                 .set("providerActivationStatus", effectiveProviderStatus)
                 .set("onboardingUpdatedAt", clock.instant())
+                .set("onboardingRequirements", nextStatus == RouteOnboardingStatus.NEEDS_CLARIFICATION && requirements != null ? List.copyOf(requirements) : List.of())
                 .unset("onboardingLockUntil");
 
         if(productId != null && !productId.isBlank()){
@@ -475,6 +481,106 @@ public class RouteOnboardingService {
                 update,
                 HotelPayoutAccount.class
         );
+    }
+
+    public RouteOnboardingView resubmitClarification(
+            TenantContext tenant,
+            StartRouteOnboardingRequest request){
+        tenant.requireAnyRole(HotelRole.OWNER);
+
+        if(!request.routeTermsAccepted()){
+            throw new DomainException(
+                    ErrorCode.VALIDATION_FAILED,
+                    "Accept the Razorpay Route terms before continuing");
+        }
+
+        if(!platform.enabled()){
+            throw DomainException.conflict("Configure the platform Razorpay keys and webhook secret first");
+        }
+
+        HotelPayoutAccount account = load(tenant.hotelId());
+
+        if(account.getOnboardingStatus() != RouteOnboardingStatus.NEEDS_CLARIFICATION){
+            throw DomainException.conflict("This payout account is not waiting for clarification");
+        }
+
+        String linkedAccountId = account.getOnboardingLinkedAccountId();
+        String stakeholderId = account.getOnboardingStakeholderId();
+        String productId = account.getRouteProductId();
+
+        if(isBlank(linkedAccountId) || isBlank(stakeholderId) || isBlank(productId)){
+            throw DomainException.conflict("This existing Route account is missing onboarding IDs. Contact an administrator.");
+        }
+
+        if(!claim(
+                tenant,
+                RouteOnboardingStatus.NEEDS_CLARIFICATION,
+                RouteOnboardingStatus.RESUBMITTING_CLARIFICATION)){
+            return RouteOnboardingView.from(load(tenant.hotelId()))
+                    .withMessage("The onboarding status changed. Reload and try again.");
+        }
+
+        callStage(
+                tenant.hotelId(),
+                RouteOnboardingStatus.RESUBMITTING_CLARIFICATION,
+                RouteOnboardingStatus.NEEDS_CLARIFICATION,
+                () -> {
+                    gateway.updateLinkedAccount(
+                            platform.credentials(), linkedAccountId, request);
+                    return Boolean.TRUE;
+                },
+                ignored -> {});
+
+        callStage(
+                tenant.hotelId(),
+                RouteOnboardingStatus.RESUBMITTING_CLARIFICATION,
+                RouteOnboardingStatus.NEEDS_CLARIFICATION,
+                () -> {
+                    gateway.updateStakeholder(
+                            platform.credentials(),
+                            linkedAccountId,
+                            stakeholderId,
+                            request.owner());
+                    return Boolean.TRUE;
+                },
+                ignored -> {});
+
+        AtomicReference<RouteOnboardingGateway.ProductResult> productResult = new AtomicReference<>();
+
+        callStage(
+                tenant.hotelId(),
+                RouteOnboardingStatus.RESUBMITTING_CLARIFICATION,
+                RouteOnboardingStatus.NEEDS_CLARIFICATION,
+                () -> gateway.updateRouteSettlement(
+                        platform.credentials(),
+                        linkedAccountId,
+                        productId,
+                        request.settlementAccount()),
+                productResult::set);
+
+        RouteOnboardingGateway.ProductResult result = productResult.get();
+
+        if(result == null){
+            throw DomainException.conflict("Razorpay did not return the updated Route status");
+        }
+
+        RouteOnboardingStatus nextStatus = activationStatus(result.activationStatus());
+
+        Update update = new Update()
+                .set("onboardingStatus", nextStatus)
+                .set("providerActivationStatus", result.activationStatus())
+                .set("onboardingRequirements", result.requirements() == null ? List.of() : result.requirements());
+
+        if(nextStatus == RouteOnboardingStatus.ACTIVATED){
+            update.set("linkedAccountId", linkedAccountId);
+        }
+
+        complete(tenant, RouteOnboardingStatus.RESUBMITTING_CLARIFICATION, update);
+        return RouteOnboardingView.from(load(tenant.hotelId()));
+    }
+
+    private static boolean isBlank(String value){
+        return value == null || value.isBlank();
     }
 }
     

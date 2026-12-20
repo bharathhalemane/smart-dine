@@ -1,5 +1,6 @@
 package com.example.qrorder.billing.service;
 
+import com.example.qrorder.billing.config.PlatformRazorpayProperties;
 import com.example.qrorder.billing.dto.PaymentSettingsResponse;
 import com.example.qrorder.billing.dto.UpdatePaymentSettingsRequest;
 import com.example.qrorder.billing.model.PaymentMethod;
@@ -16,7 +17,8 @@ import java.time.Clock;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.regex.Pattern;
-import org.springframework.dao.DuplicateKeyException;
+
+import com.mongodb.DuplicateKeyException;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -33,15 +35,15 @@ public class PaymentSettingsService {
     private final PaymentSettingsRepository repository;
     private final MongoTemplate mongo;
     private final Clock clock;
-    private final ProviderConfigService providers;
+    private final PlatformRazorpayProperties platform;
     private final OrderRepository orders;
 
     public PaymentSettingsService(PaymentSettingsRepository repository, MongoTemplate mongo, Clock clock,
-                                  ProviderConfigService providers, OrderRepository orders) {
+                                  PlatformRazorpayProperties platform, OrderRepository orders) {
         this.repository = repository;
         this.mongo = mongo;
         this.clock = clock;
-        this.providers = providers;
+        this.platform = platform;
         this.orders = orders;
     }
 
@@ -55,31 +57,43 @@ public class PaymentSettingsService {
         return PaymentSettingsResponse.from(effective(tenant.hotelId()));
     }
 
-    public PaymentSettingsResponse update(TenantContext tenant, UpdatePaymentSettingsRequest request) {
+    public PaymentSettingsResponse update(
+            TenantContext tenant,
+            UpdatePaymentSettingsRequest request) {
         tenant.require(Permission.MANAGE_HOTEL);
 
         EnumSet<PaymentMethod> methods = EnumSet.copyOf(request.enabledMethods());
         String upiId = clean(request.upiId());
         String payeeName = clean(request.payeeName());
+
         if (upiId != null && !UPI_ID.matcher(upiId).matches()) {
             throw validation("That is not a valid UPI id. It looks like name@bank");
         }
-        if (methods.contains(PaymentMethod.UPI) && (upiId == null || payeeName == null)) {
+
+        if (methods.contains(PaymentMethod.UPI)
+                && (upiId == null || payeeName == null)) {
             throw validation("To accept UPI, give a UPI id and the name it is registered under");
         }
-        if (methods.contains(PaymentMethod.ONLINE) && !providers.configured(tenant.hotelId())) {
-            throw validation("Connect the payment provider before turning on online payments");
+
+        if (methods.contains(PaymentMethod.ONLINE) && !platform.enabled()) {
+            throw validation("Platform Razorpay is not configured yet");
         }
 
         PaymentSettings current = effective(tenant.hotelId());
-        PaymentTiming timing = request.paymentTiming() == null ? current.getPaymentTiming() : request.paymentTiming();
+        PaymentTiming timing = request.paymentTiming() == null
+                ? current.getPaymentTiming()
+                : request.paymentTiming();
+
         if (timing != current.getPaymentTiming()
-                && orders.existsByHotelIdAndStatus(tenant.hotelId(), OrderStatus.AWAITING_PAYMENT)) {
+                && orders.existsByHotelIdAndStatus(
+                tenant.hotelId(),
+                OrderStatus.AWAITING_PAYMENT)) {
             throw DomainException.conflict(
                     "Some orders are still waiting for payment. Settle or cancel them before changing when guests pay");
         }
 
         List<PaymentMethod> stored = List.copyOf(methods);
+
         for (int attempt = 0; ; attempt++) {
             try {
                 PaymentSettings saved = mongo.findAndModify(
@@ -92,11 +106,15 @@ public class PaymentSettingsService {
                                 .set("paymentTiming", timing)
                                 .set("updatedByUserId", tenant.userId())
                                 .set("updatedAt", clock.instant()),
-                        FindAndModifyOptions.options().upsert(true).returnNew(true), PaymentSettings.class);
+                        FindAndModifyOptions.options()
+                                .upsert(true)
+                                .returnNew(true),
+                        PaymentSettings.class);
+
                 return PaymentSettingsResponse.from(saved);
             } catch (DuplicateKeyException firstInsertCollided) {
                 if (attempt >= 1) {
-                    throw firstInsertCollided; // the second try takes the update path, so this is not expected
+                    throw firstInsertCollided;
                 }
             }
         }

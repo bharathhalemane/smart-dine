@@ -38,16 +38,18 @@ public class OnlinePaymentService {
     private final PaymentSettingsService settings;
     private final PaymentAccountResolver accounts;
     private final PaymentProviders providers;
+    private final RoutePaymentEligibilityService routeEligibility;
     private final Clock clock;
 
     public OnlinePaymentService(OnlinePaymentRepository attempts, BillService bills,
                                 PaymentSettingsService settings, PaymentAccountResolver accounts,
-                                PaymentProviders providers, Clock clock) {
+                                PaymentProviders providers, Clock clock, RoutePaymentEligibilityService routeEligibility) {
         this.attempts = attempts;
         this.bills = bills;
         this.settings = settings;
         this.accounts = accounts;
         this.providers = providers;
+        this.routeEligibility = routeEligibility;
         this.clock = clock;
     }
 
@@ -66,8 +68,10 @@ public class OnlinePaymentService {
 
         PaymentSettings accepted = settings.effective(customer.hotelId());
         PaymentAccountResolver.Account account = accounts.forHotel(customer.hotelId()).orElse(null);
-        if (!accepted.accepts(PaymentMethod.ONLINE) || account == null) {
-            throw validation("This hotel does not take online payments");
+        if (!accepted.accepts(PaymentMethod.ONLINE)
+                || account == null
+                || !routeEligibility.isActive(customer.hotelId())) {
+            throw validation("Online payments are not available for this restaurant right now");
         }
 
         BillResponse bill = bills.forCustomer(customer);

@@ -97,4 +97,5 @@ export type {
     RouteOnboardingStatus,
     RouteOnboardingView,
     StartRouteOnboardingInput,
+    RouteOnboardingRequirement,
 } from "./payout-onboarding";

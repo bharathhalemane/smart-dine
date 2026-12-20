@@ -1,6 +1,8 @@
 package com.example.qrorder.payout.model;
 
 import java.time.Instant;
+import java.util.List;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -35,7 +37,14 @@ public class HotelPayoutAccount {
     private String updatedBy;
     private Instant updatedAt;
 
+    private List<RouteOnboardingRequirement> onboardingRequirements = List.of();
+
     protected HotelPayoutAccount() {}
+
+    public List<RouteOnboardingRequirement> getOnboardingRequirements() {
+        return onboardingRequirements == null ? List.of() : onboardingRequirements;
+    }
+
 
     public String getId() { return id; }
     public String getHotelId() { return hotelId; }

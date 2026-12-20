@@ -14,13 +14,17 @@ import com.example.qrorder.common.error.ErrorCode;
 import com.example.qrorder.common.model.PaymentSource;
 import com.example.qrorder.dining.model.DiningSession;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
+import com.example.qrorder.payout.model.RouteOnboardingRequirement;
 import com.example.qrorder.payout.service.RouteOnboardingService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.qrorder.payout.service.PayoutService;
 import java.io.IOException;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -107,11 +111,32 @@ public class OnlinePaymentWebhookService {
                 linkedAccountId = root.path("account_id").asText("");
             }
 
+
+            JsonNode requirementItems = root.path("payload")
+                            .path("merchant_product")
+                                    .path("data")
+                                            .path("requirements");
+
+            List<RouteOnboardingRequirement> requirements = new ArrayList<>();
+
+            if(requirementItems.isArray()){
+                for(JsonNode item: requirementItems){
+                    requirements.add(new RouteOnboardingRequirement(
+                            item.path("field_reference").asText(""),
+                            item.path("resolution_url").asText(""),
+                            item.path("reason_code").asText(""),
+                            item.path("description").asText(""),
+                            item.path("status").asText("")
+                    ));
+                }
+            }
+
             routeOnboarding.handleWebhook(
                     event,
                     linkedAccountId,
                     product.path("id").asText(""),
-                    product.path("activation_status").asText("")
+                    product.path("activation_status").asText(""),
+                    requirements
             );
 
             return;

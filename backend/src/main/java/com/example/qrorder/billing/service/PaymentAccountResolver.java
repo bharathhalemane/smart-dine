@@ -22,14 +22,14 @@ public class PaymentAccountResolver {
     }
 
     public Optional<Account> forHotel(String hotelId) {
-        Optional<HotelPaymentProvider> own = providerConfigs.find(hotelId);
-        if (own.isPresent()) {
-            return Optional.of(new Account(own.get().getProvider(), providerConfigs.credentials(own.get()), false));
+        if (!platform.enabled()) {
+            return Optional.empty();
         }
-        if (platform.enabled()) {
-            return Optional.of(new Account(ProviderConfigService.RAZORPAY, platform.credentials(), true));
-        }
-        return Optional.empty();
+
+        return Optional.of(new Account(
+                ProviderConfigService.RAZORPAY,
+                platform.credentials(),
+                true));
     }
 
     public Optional<ProviderCredentials> platformCredentials() {

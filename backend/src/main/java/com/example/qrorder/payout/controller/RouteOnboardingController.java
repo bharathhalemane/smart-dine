@@ -30,6 +30,13 @@ public class RouteOnboardingController {
         return service.start(tenant, request);
     }
 
+    @PostMapping("/clarification")
+    public RouteOnboardingView resubmitClarification(
+            @CurrentTenant TenantContext tenant,
+            @Valid @RequestBody StartRouteOnboardingRequest request){
+        return service.resubmitClarification(tenant, request);
+    }
+
 
 }
     

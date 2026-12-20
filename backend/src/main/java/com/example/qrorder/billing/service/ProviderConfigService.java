@@ -6,6 +6,7 @@ import com.example.qrorder.billing.model.HotelPaymentProvider;
 import com.example.qrorder.billing.provider.ProviderCredentials;
 import com.example.qrorder.billing.provider.SecretBox;
 import com.example.qrorder.billing.repository.HotelPaymentProviderRepository;
+import com.example.qrorder.common.error.DomainException;
 import com.example.qrorder.common.security.Tokens;
 import com.example.qrorder.tenancy.context.TenantContext;
 import com.example.qrorder.tenancy.model.Permission;
@@ -61,29 +62,13 @@ public class ProviderConfigService {
                 .orElseGet(ProviderConfigResponse::none);
     }
 
-    public ProviderConfigResponse update(TenantContext tenant, ProviderConfigRequest request) {
+    public ProviderConfigResponse update(
+            TenantContext tenant,
+            ProviderConfigRequest request) {
         tenant.require(Permission.MANAGE_HOTEL);
-        Query query = Query.query(Criteria.where("hotelId").is(tenant.hotelId()));
-        Update update = new Update()
-                .set("provider", RAZORPAY)
-                .set("keyId", request.keyId().strip())
-                .set("keySecretEnc", secrets.encrypt(request.keySecret().strip()))
-                .set("webhookSecretEnc", secrets.encrypt(request.webhookSecret().strip()))
-                .set("updatedByUserId", tenant.userId())
-                .set("updatedAt", clock.instant())
-                .setOnInsert("hookKey", Tokens.newToken()); // the webhook address never changes once issued
 
-        for (int attempt = 0; ; attempt++) {
-            try {
-                HotelPaymentProvider saved = mongo.findAndModify(query, update,
-                        FindAndModifyOptions.options().upsert(true).returnNew(true), HotelPaymentProvider.class);
-                return view(saved);
-            } catch (DuplicateKeyException firstInsertCollided) {
-                if (attempt >= 1) {
-                    throw firstInsertCollided;
-                }
-            }
-        }
+        throw DomainException.conflict(
+                "Restaurant payment keys are no longer used. Online payments use the platform Razorpay account.");
     }
 
     private static ProviderConfigResponse view(HotelPaymentProvider config) {

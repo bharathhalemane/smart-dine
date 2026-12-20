@@ -2,6 +2,7 @@ package com.example.qrorder.payout.gateway;
 
 import com.example.qrorder.billing.provider.ProviderCredentials;
 import com.example.qrorder.payout.dto.StartRouteOnboardingRequest;
+import com.example.qrorder.payout.model.RouteOnboardingRequirement;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,9 +21,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Base64;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
 
 @Component
 public class RazorpayRouteOnboardingGateway implements RouteOnboardingGateway{
@@ -67,7 +66,7 @@ public class RazorpayRouteOnboardingGateway implements RouteOnboardingGateway{
         body.put("type", "route");
         body.put("reference_id", referenceId);
         body.put("legal_business_name", request.legalBusinessName());
-        body.put("business_type", request.legalBusinessName());
+        body.put("business_type", request.businessType());
         body.put("contact_name", request.owner().name());
         body.put("profile", profile);
 
@@ -150,16 +149,106 @@ public class RazorpayRouteOnboardingGateway implements RouteOnboardingGateway{
                 credentials,
                 "PATCH",
                 "/v2/accounts/" + pathSegment(linkedAccountId) + "/products/" + pathSegment(productId),
-                Map.of("settlements", settlement, "tnc_accpeted", true)
+                Map.of("settlements", settlement, "tnc_accepted", true)
         );
 
         return productResult(response);
     }
 
+    @Override
+    public void updateLinkedAccount(
+            ProviderCredentials credentials,
+            String linkedAccountId,
+            StartRouteOnboardingRequest request) {
+
+        Map<String, Object> profile = new LinkedHashMap<>();
+        profile.put("category", request.category());
+        profile.put("subcategory", request.subcategory());
+
+        Map<String, Object> addresses = new LinkedHashMap<>();
+        addresses.put("registered", linkedAccountAddress(request.registeredAddress()));
+        if(request.operationalAddress() != null){
+            addresses.put("operational", linkedAccountAddress(request.operationalAddress()));
+        }
+        profile.put("addresses", addresses);
+
+        Map<String, Object> body =new LinkedHashMap<>();
+        body.put("phone", request.phone());
+        body.put("legal_business_name", request.legalBusinessName());
+        body.put("contact_name", request.owner().name());
+        body.put("profile", profile);
+
+        Map<String, Object> legalInfo = new LinkedHashMap<>();
+
+        if (hasText(request.businessPan())) {
+            legalInfo.put("pan", request.businessPan().strip().toUpperCase());
+        }
+        if (hasText(request.gstin())) {
+            legalInfo.put("gst", request.gstin().strip().toUpperCase());
+        }
+        if (!legalInfo.isEmpty()) {
+            body.put("legal_info", legalInfo);
+        }
+
+
+        JsonNode response = send(
+                credentials,
+                "PATCH",
+                "/v2/accounts/" + pathSegment(linkedAccountId),
+                body
+        );
+    }
+
+    @Override
+    public void updateStakeholder(
+            ProviderCredentials credentials,
+            String linkedAccountId,
+            String stakeholderId,
+            StartRouteOnboardingRequest.Owner owner){
+
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", owner.name());
+        body.put("email", owner.email());
+        body.put("percentage_ownership", owner.ownershipPercent());
+        body.put("relationship", Map.of(
+                "director", owner.director(),
+                "executive", owner.executive()
+        ));
+        body.put("phone", Map.of("primary", phoneAsNumber(owner.phone())));
+        body.put("address", Map.of(
+                "residential", stakeholderAddress(owner.residentialAddress())
+        ));
+        body.put("kyc", Map.of("pan", owner.pan().strip().toUpperCase()));
+
+        JsonNode response = send(
+                credentials,
+                "PATCH",
+                "/v2/accounts/" + pathSegment(linkedAccountId) +"/stakeholders/" + pathSegment(stakeholderId),
+                body
+        );
+    }
+
+
     private static ProductResult productResult(JsonNode response) {
+        List<RouteOnboardingRequirement> requirements = new ArrayList<>();
+        JsonNode items = response.path("requirements");
+
+        if(items.isArray()){
+            for(JsonNode item: items){
+                requirements.add(new RouteOnboardingRequirement(
+                        item.path("field_reference").asText(""),
+                        item.path("resolution_url").asText(""),
+                        item.path("reason_code").asText(""),
+                        item.path("description").asText(""),
+                        item.path("status").asText("")
+                ));
+            }
+        }
         return new ProductResult(
                 requiredText(response, "id"),
-                response.path("activation_status").asText("")
+                response.path("activation_status").asText(""),
+                List.copyOf(requirements)
         );
     }
 
@@ -219,7 +308,7 @@ public class RazorpayRouteOnboardingGateway implements RouteOnboardingGateway{
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(Duration.ofSeconds(20))
-                .header("Authorization", "Basic" + basicAuth)
+                .header("Authorization", "Basic " + basicAuth)
                 .header("Content-Type", "application/json")
                 .method(
                         method,

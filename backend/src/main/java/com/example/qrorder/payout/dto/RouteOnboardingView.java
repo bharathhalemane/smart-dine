@@ -1,18 +1,21 @@
 package com.example.qrorder.payout.dto;
 
 import com.example.qrorder.payout.model.HotelPayoutAccount;
+import com.example.qrorder.payout.model.RouteOnboardingRequirement;
 import com.example.qrorder.payout.model.RouteOnboardingStatus;
 
 import java.time.Instant;
+import java.util.List;
 
 public record RouteOnboardingView (
-    String hotelId,
-    String linkedAccountId,
-    RouteOnboardingStatus status,
-    String providerActivationStatus,
-    String message,
-    Instant startedAt,
-    Instant updatedAt){
+        String hotelId,
+        String linkedAccountId,
+        RouteOnboardingStatus status,
+        String providerActivationStatus,
+        String message,
+        Instant startedAt,
+        Instant updatedAt,
+        List<RouteOnboardingRequirement> requirements){
 
     public static RouteOnboardingView from(HotelPayoutAccount account){
         RouteOnboardingStatus status = account.getOnboardingStatus();
@@ -30,7 +33,8 @@ public record RouteOnboardingView (
                 account.getProviderActivationStatus(),
                 account.getOnboardingLastError(),
                 account.getOnboardingStartedAt(),
-                account.getOnboardingUpdatedAt()
+                account.getOnboardingUpdatedAt(),
+                account.getOnboardingRequirements()
         );
     }
 
@@ -42,7 +46,8 @@ public record RouteOnboardingView (
                 providerActivationStatus,
                 newMessage,
                 startedAt,
-                updatedAt
+                updatedAt,
+                requirements
         );
     }
 
@@ -54,7 +59,8 @@ public record RouteOnboardingView (
                 null,
                 null,
                 null,
-                null
+                null,
+                List.of()
         );
     }
 }

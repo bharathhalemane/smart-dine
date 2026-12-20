@@ -26,6 +26,7 @@ const labels: Record<RouteOnboardingStatus, string> = {
     SUSPENDED: "Suspended",
     NEEDS_MANUAL_REVIEW: "Needs platform review",
     MANUALLY_LINKED: "Configured by platform admin",
+    RESUBMITTING_CLARIFICATION: "Submitting correction",
 };
 
 const canSubmitStatuses = new Set<RouteOnboardingStatus>([
@@ -34,6 +35,7 @@ const canSubmitStatuses = new Set<RouteOnboardingStatus>([
     "ACCOUNT_CREATED",
     "STAKEHOLDER_CREATED",
     "ROUTE_REQUESTED",
+    "NEEDS_CLARIFICATION"
 ]);
 
 function messageFor(status: RouteOnboardingStatus): string {
@@ -42,8 +44,6 @@ function messageFor(status: RouteOnboardingStatus): string {
             return "Add the restaurant and settlement details to set up payouts.";
         case "UNDER_REVIEW":
             return "Razorpay is reviewing the restaurant account. Refresh this status later.";
-        case "NEEDS_CLARIFICATION":
-            return "Razorpay needs more information. Contact the platform administrator to review the request.";
         case "ACTIVATED":
             return "Route is active. The payout account is ready.";
         case "SUSPENDED":
@@ -52,10 +52,13 @@ function messageFor(status: RouteOnboardingStatus): string {
             return "The result of a Razorpay request is uncertain. Do not submit again; contact the platform administrator.";
         case "MANUALLY_LINKED":
             return "A platform administrator has already linked a payout account.";
+        case "NEEDS_CLARIFICATION":
+            return "Review Razorpay's requested corrections below, update the details, and submit them again.";
         case "CREATING_ACCOUNT":
         case "CREATING_STAKEHOLDER":
         case "REQUESTING_ROUTE_PRODUCT":
         case "UPDATING_SETTLEMENT":
+        case "RESUBMITTING_CLARIFICATION":
             return "An onboarding request is in progress. Refresh to see its latest status.";
         default:
             return "Continue the saved onboarding request to finish setup.";
@@ -94,7 +97,11 @@ export function RouteOnboardingCard({ hotelId }: RouteOnboardingCardProps) {
         setSaving(true);
         setSubmitError("");
         try {
-            setView(await routeOnboarding.start(hotelId, input));
+            const updatedView = 
+                view?.status === "NEEDS_CLARIFICATION"
+                    ? await routeOnboarding.resubmitClarification(hotelId, input) : await routeOnboarding.start(hotelId, input);
+            
+            setView(updatedView);
         } catch (error) {
             setSubmitError(describeError(error));
             // Reload in case the server saved progress before returning the error.
@@ -121,6 +128,8 @@ export function RouteOnboardingCard({ hotelId }: RouteOnboardingCardProps) {
                     Loading payout setup…
                 </p>
             )}
+
+            
 
             {loadError && (
                 <Alert tone="error">
@@ -151,6 +160,27 @@ export function RouteOnboardingCard({ hotelId }: RouteOnboardingCardProps) {
                     >
                         {view.message || messageFor(view.status)}
                     </Alert>
+                    {view.status === "NEEDS_CLARIFICATION" &&
+    view.requirements?.length > 0 && (
+        <section className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <h3 className="font-medium text-amber-950">
+                Requested corrections
+            </h3>
+
+            <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-amber-900">
+                {view.requirements.map((requirement, index) => (
+                    <li
+                        key={`${requirement.fieldReference}-${index}`}
+                    >
+                        <p>{requirement.description}</p>
+                        <p className="mt-1 text-xs text-amber-800">
+                            Field: {requirement.fieldReference}
+                        </p>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    )}
                     {view.linkedAccountId && view.status === "ACTIVATED" && (
                         <p className="text-xs text-stone-500">
                             Linked account: {view.linkedAccountId}
@@ -172,7 +202,9 @@ export function RouteOnboardingCard({ hotelId }: RouteOnboardingCardProps) {
                 <RouteOnboardingForm
                     loading={saving}
                     submitLabel={
-                        status === "NOT_STARTED"
+                        status === "NEEDS_CLARIFICATION" 
+                        ? "Submit corrections"
+                        : status === "NOT_STARTED"
                             ? "Start payout setup"
                             : "Continue payout setup"
                     }

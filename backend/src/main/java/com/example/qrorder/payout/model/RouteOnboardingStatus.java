@@ -18,5 +18,7 @@ public enum RouteOnboardingStatus {
     SUSPENDED,
 
     NEEDS_MANUAL_REVIEW,
-    MANUALLY_LINKED
+    MANUALLY_LINKED,
+
+    RESUBMITTING_CLARIFICATION,
 }
