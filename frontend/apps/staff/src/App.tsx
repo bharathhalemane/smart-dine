@@ -13,7 +13,7 @@ import { CreateHotel } from "./pages/CreateHotel";
 import { Hotels } from "./pages/Hotels";
 import { HotelLayout } from "./hotel/HotelLayout";
 import { Overview } from "./hotel/Overview";
-import { Settings } from "./hotel/Settings";
+import { AccessSettings, BillingSettings, GeneralSettings, PayoutSettings, Settings } from "./hotel/Settings";
 
 import { AcceptInvitation } from "./pages/AcceptInvitation";
 import { StaffPage } from "./staff/StaffPage";
@@ -55,7 +55,12 @@ export function App() {
           <Route path="tables/qr-sheet" element={<QrSheetPage />} />
           <Route path="tables/:tableId" element={ <TableQrPage/>} />
           <Route path="staff" element={<StaffPage />}/>
-          <Route path="settings" element={<Settings />} />
+          <Route path="settings" element={<Settings />}>
+          <Route index element={<GeneralSettings/>}/>
+            <Route path="access" element={<AccessSettings/>}/>
+            <Route path="billing" element={<BillingSettings/>}/>
+            <Route path="payouts" element={<PayoutSettings />}/>
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace/> } />

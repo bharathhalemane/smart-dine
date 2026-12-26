@@ -99,3 +99,10 @@ export type {
     StartRouteOnboardingInput,
     RouteOnboardingRequirement,
 } from "./payout-onboarding";
+
+export { billingProfileApi } from "./billing-profile";
+export type {
+    BillingProfile,
+    BillingProfileApi,
+    UpdateBillingProfileInput,
+} from "./billing-profile";

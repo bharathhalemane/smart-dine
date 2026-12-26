@@ -144,7 +144,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
         isSignedIn: () => accessToken !== null,
 
         async reachable(): Promise<boolean> {
-            try {                
+            try {
+                // Any answer at all, even 401 or 404, proves the server can be reached; only a network failure means offline.
+                await doFetch(url("/api/v1/health"), { method: "GET", headers: { Accept: "application/json" } });
                 return true;
             } catch {
                 return false;
