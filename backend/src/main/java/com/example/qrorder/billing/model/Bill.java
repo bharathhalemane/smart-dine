@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -12,7 +13,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * Lines and totals are derived from the orders and the hotel's settings; discounts are staff input.
  */
 @Document("bills")
-@CompoundIndex(name = "hotel_created", def = "{'hotelId': 1, 'createdAt': -1}")
+@CompoundIndexes({
+        @CompoundIndex(name = "hotel_created", def = "{'hotelId': 1, 'createdAt': -1}"),
+        @CompoundIndex(name = "hotel_billNumber", def = "{'hotelId': 1, 'billNumber': 1}", unique = true, partialFilter = "{'billNumber': {$type: 'string'}}")
+})
 public class Bill {
 
     @Id
@@ -26,6 +30,7 @@ public class Bill {
     private String tableId;
     private String tableNumber;
     private String currency;
+    private String billNumber;
     private List<BillLine> lines;
     private List<BillDiscount> discounts;
     private long subtotalMinor;
@@ -53,6 +58,7 @@ public class Bill {
     public String getTableId() { return tableId; }
     public String getTableNumber() { return tableNumber; }
     public String getCurrency() { return currency; }
+    public String getBillNumber() { return billNumber; }
     public List<BillLine> getLines() { return lines == null ? List.of() : lines; }
     public List<BillDiscount> getDiscounts() { return discounts == null ? List.of() : discounts; }
     public long getSubtotalMinor() { return subtotalMinor; }

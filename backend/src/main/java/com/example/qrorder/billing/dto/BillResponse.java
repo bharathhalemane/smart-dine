@@ -11,7 +11,7 @@ import java.util.List;
  * complete is false while orders are still in progress, so the bill may still grow.
  * revision goes up each time the content changes.
  */
-public record BillResponse(String id, String sessionId, SessionStatus sessionStatus, String tableNumber,
+public record BillResponse(String id, String billNumber, String sessionId, SessionStatus sessionStatus, String tableNumber,
                            String currency, List<BillLine> lines, List<GuestTotal> guests, long subtotalMinor,
                            long platformFeeMinor, long discountMinor, long serviceChargeMinor, long taxMinor, long totalMinor,
                            long paidMinor, long balanceMinor, long overpaidMinor, String taxName, int taxRateBps,

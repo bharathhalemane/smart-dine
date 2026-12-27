@@ -22,8 +22,8 @@ public class RoutePaymentEligibilityService {
         this.platform = platform;
     }
 
-    public boolean isActive(String hotelId){
-        if(!platform.enabled()){
+    public boolean isActive(String hotelId) {
+        if (!platform.enabled()) {
             return false;
         }
 

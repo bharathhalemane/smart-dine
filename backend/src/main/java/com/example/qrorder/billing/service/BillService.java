@@ -58,6 +58,7 @@ public class BillService {
     private final HotelLookupService hotels;
     private final BillingSettingsService settings;
     private final PaymentSettingsService paymentSettings;
+    private final BillNumberService numbers;
     private final ObjectProvider<OrderReleaseService> releaser;
     private final ApplicationEventPublisher events;
     private final MongoTemplate mongo;
@@ -67,7 +68,8 @@ public class BillService {
     public BillService(BillRepository bills, DiningSessionRepository sessions, OrderRepository orders,
                        HotelLookupService hotels, BillingSettingsService settings,
                        PaymentSettingsService paymentSettings, ObjectProvider<OrderReleaseService> releaser,
-                       ApplicationEventPublisher events,MongoTemplate mongo, EarningsLedger ledger, Clock clock) {
+                       ApplicationEventPublisher events,MongoTemplate mongo, EarningsLedger ledger, Clock clock,
+                       BillNumberService numbers) {
         this.bills = bills;
         this.sessions = sessions;
         this.orders = orders;
@@ -79,6 +81,7 @@ public class BillService {
         this.mongo = mongo;
         this.ledger = ledger;
         this.clock = clock;
+        this.numbers = numbers;
     }
 
     /** Staff view. Cashiers, waiters, managers and owners. */
@@ -178,7 +181,7 @@ public class BillService {
     private Bill current(DiningSession session) {
         Bill existing = bills.findByDiningSessionId(session.getId()).orElse(null);
         if (!session.isActive() && existing != null) {
-            return existing; // the table was cleared: the bill is frozen
+            return numbers.ensureNumber(existing); // the table was cleared: the bill is frozen
         }
         BillCalculator.Computed computed = BillCalculator.compute(
                 orders.findByDiningSessionIdOrderByCreatedAtAscIdAsc(session.getId()),
@@ -195,12 +198,12 @@ public class BillService {
                 computed.ordersInProgress(), rates.getTaxName(),
                 rates.getTaxRateBps(), rates.isTaxInclusive(), rates.getServiceChargeBps());
         if (existing != null && existing.matches(snapshot)) {
-            return existing;
+            return numbers.ensureNumber(existing);
         }
         
         Bill saved = store(session, snapshot);
         ledger.syncBillComponents(existing, saved);
-        return saved;
+        return numbers.ensureNumber(saved);
     }
 
     /**
@@ -265,7 +268,7 @@ public class BillService {
                     : new DiscountView(null, d.type(), d.value(), amount, null, null, null));
         }
 
-        return new BillResponse(bill.getId(), session.getId(), session.getStatus(), bill.getTableNumber(),
+        return new BillResponse(bill.getId(), bill.getBillNumber(), session.getId(), session.getStatus(), bill.getTableNumber(),
                 bill.getCurrency(), bill.getLines(), guests, bill.getSubtotalMinor(), bill.getPlatformFeeMinor(),
                 bill.getDiscountMinor(), bill.getServiceChargeMinor(), bill.getTaxMinor(),
                 bill.getTotalMinor(), bill.getPaidMinor(),

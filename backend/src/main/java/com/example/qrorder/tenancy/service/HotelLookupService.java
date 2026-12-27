@@ -27,4 +27,12 @@ public class HotelLookupService {
     public Optional<String> findCurrency(String hotelId){
         return hotels.findById(hotelId).map(Hotel::getCurrency);
     }
+
+    public Optional<String> findTimeZone(String hotelId){
+        return hotels.findById(hotelId).map(Hotel::getTimezone);
+    }
+
+    public Optional<Hotel> findHotel(String hotelId){
+        return hotels.findById(hotelId);
+    }
 }

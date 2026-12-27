@@ -3,6 +3,7 @@ package com.example.qrorder.tenancy.service;
 import com.example.qrorder.billing.provider.SecretBox;
 import com.example.qrorder.common.error.DomainException;
 import com.example.qrorder.tenancy.context.TenantContext;
+import com.example.qrorder.tenancy.dto.BillingHeader;
 import com.example.qrorder.tenancy.dto.HotelBillingProfileResponse;
 import com.example.qrorder.tenancy.dto.UpdateHotelBillingProfileRequest;
 import com.example.qrorder.tenancy.model.HotelBillingProfile;
@@ -85,6 +86,24 @@ public class HotelBillingProfileService {
 
         profile.setUpdatedAt(clock.instant());
         return HotelBillingProfileResponse.from(profiles.save(profile), secrets);
+    }
+
+    public BillingHeader header(String hotelId){
+        return profiles.findById(hotelId)
+                .map(p -> new BillingHeader(p.getLegalName(), readGstin(p.getGstinEncrypted()),
+                        p.getBillingAddress(), p.getState(), p.getContactPhone()))
+                .orElseGet(BillingHeader::empty);
+    }
+
+    private String readGstin(String stored){
+        if(stored == null || stored.isBlank() || !secrets.configured()){
+            return null;
+        }
+        try{
+            return secrets.decrypt(stored);
+        }catch (RuntimeException unreadable){
+            return null;
+        }
     }
 
     private static void requireOwner(TenantContext tenant) {
