@@ -1,4 +1,4 @@
-import { createApiClient, orderFlowApi } from "@qr/api";
+import { createApiClient, customerBillingApi, orderFlowApi } from "@qr/api";
 
 export {
   type CartLine,
@@ -8,9 +8,14 @@ export {
   type PricedCart,
   type PublicMenu,
   type ScanResult,
-  type PublicMenuItem
+  type PublicMenuItem,
+  type CustomerBill,
+  type CustomerPaymentOptions,
+  type OnlinePaymentStart,
+  type OnlinePaymentView,
 } from "@qr/api";
 
-export const customerApi = orderFlowApi(
-  createApiClient({ staffAuth: false }),
-);
+const client = createApiClient({ staffAuth: false})
+
+export const customerApi = orderFlowApi(client);
+export const customerBilling = customerBillingApi(client);

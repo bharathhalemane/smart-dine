@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Card } from "@qr/ui";
 import type { CustomerOrder } from "../api/customerApi";
 
@@ -21,6 +22,12 @@ export function OrderStatusCard({ order }: { order: CustomerOrder }) {
           </li>
         ))}
       </ul>
+      {order.status === "AWAITING_PAYMENT" && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          The kitchen starts this order after payment.{" "}
+          <Link className="font-semibold underline" to="/bill">Pay now</Link>
+        </p>
+      )}
     </Card>
   );
 }

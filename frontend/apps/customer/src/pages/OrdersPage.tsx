@@ -35,7 +35,10 @@ export function OrdersPage() {
     <main className="mx-auto max-w-3xl space-y-4 p-4">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Order status</h1>
-        <Link className="underline" to="/menu">Back to menu</Link>
+        <div className="flex gap-4">
+          <Link className="underline" to="/bill">Bill &amp; pay</Link>
+          <Link className="underline" to="/menu">Back to menu</Link>
+        </div>
       </header>
       {error && <p role="alert">{error}</p>}
       {orders.map((order) => <OrderStatusCard key={order.id} order={order} />)}

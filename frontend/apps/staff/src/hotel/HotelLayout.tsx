@@ -69,7 +69,7 @@ export function HotelLayout() {
         title={hotel.name}
         actions={
           <>
-            <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-brand-800 transition hover:bg-brand-50">
+            <Link to="/" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-brand-800 transition hover:bg-slate-100">
               <ArrowLeftRight className="size-4" aria-hidden />
               <span className="sr-only sm:not-sr-only">Switch</span>
             </Link>
@@ -86,7 +86,7 @@ export function HotelLayout() {
           </p>
         )}
         <nav ref={tabs} aria-label="Hotel sections" className="no-scrollbar -mx-4 mb-5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-          <ul className="inline-flex min-w-full gap-1 rounded-2xl bg-white/70 p-1 shadow-card ring-1 ring-stone-900/5 backdrop-blur sm:min-w-0">
+          <ul className="inline-flex min-w-full gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-card sm:min-w-0">
             {links.map((l) => (
               <li key={l.to} className="shrink-0">
                 <NavLink
@@ -94,10 +94,10 @@ export function HotelLayout() {
                   end={l.end}
                   className={({ isActive }) =>
                     cn(
-                      "inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition duration-150 ease-soft",
+                      "inline-flex min-h-10 items-center whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold transition duration-150 ease-soft",
                       isActive
-                        ? "bg-brand-gradient text-white shadow-sm shadow-brand-900/25"
-                        : "text-stone-600 hover:bg-white hover:text-stone-900",
+                        ? "bg-brand-700 text-white shadow-sm shadow-brand-900/20"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-brand-800",
                     )
                   }
                 >

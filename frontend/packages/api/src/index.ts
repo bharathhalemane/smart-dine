@@ -106,3 +106,19 @@ export type {
     BillingProfileApi,
     UpdateBillingProfileInput,
 } from "./billing-profile";
+
+export { customerBillingApi } from "./customer-billing";
+export type {
+    BillLine,
+    BillLineType,
+    CustomerBill,
+    CustomerBillingApi,
+    CustomerPaymentOptions,
+    DiscountView,
+    GuestTotal,
+    OnlinePaymentStart,
+    OnlinePaymentStatus,
+    OnlinePaymentView,
+    PaymentMethod,
+    PaymentTiming,
+} from "./customer-billing";

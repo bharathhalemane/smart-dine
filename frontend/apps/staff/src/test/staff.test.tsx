@@ -168,7 +168,7 @@ describe("staff permission switches", () => {
       "PATCH /api/v1/hotels/h1/staff-permissions": { status: 200, body: { waitersMayClearTables: true, cashiersMayAdjustBills: false } },
     });
     const ui = userEvent.setup();
-    open("/h/h1/settings");
+    open("/h/h1/settings/access");
     const sw = await screen.findByRole("switch", { name: "Waiters may clear tables" });
     await ui.click(sw);
     await screen.findByRole("switch", { name: "Waiters may clear tables", checked: true });

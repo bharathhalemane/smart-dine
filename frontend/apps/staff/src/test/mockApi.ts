@@ -21,7 +21,7 @@ export function mockApi(routes: Record<string, Handler>) {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input).split("?")[0];
       const key = `${init?.method ?? "GET"} ${path}`;
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined; // a photo upload sends a File, not JSON
       calls.push({ key, body });
       const handler = routes[key];
       if (!handler) throw new Error(`Unexpected request: ${key}`);

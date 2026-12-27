@@ -36,7 +36,7 @@ describe("tables list", () => {
     open("/h/h1/tables");
     expect(await screen.findByText("Table 1")).toBeInTheDocument();
     expect(screen.getByText("Patio")).toBeInTheDocument();
-    const deactivated = screen.getByRole("heading", { name: "Deactivated" }).closest("div")!;
+    const deactivated = screen.getByRole("heading", { name: "Deactivated tables" }).closest("div")!.parentElement!;
     expect(within(deactivated).getByText("Table 3")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Print QR codes" })).toBeInTheDocument();
   });

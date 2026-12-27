@@ -20,7 +20,7 @@ const routes = (extra = {}) => ({
 
 const open = () =>
   render(
-    <MemoryRouter initialEntries={["/h/h1/settings"]}>
+    <MemoryRouter initialEntries={["/h/h1/settings/billing"]}>
       <AuthProvider>
         <App />
       </AuthProvider>

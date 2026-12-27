@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -230,7 +230,7 @@ describe("availability page", () => {
     mockApi({ ...kitchen, ...data([starters, mains], [tikka, wings, dal]) });
     open("/h/h1/availability");
     expect(await screen.findByText("Paneer Tikka")).toBeInTheDocument();
-    expect(screen.getByText("1 sold out")).toBeInTheDocument();
+    expect(within(screen.getByText("Sold out / unavailable").parentElement!).getByText("1")).toBeInTheDocument();
     expect(screen.queryByText("Dal Makhani")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Menu" })).not.toBeInTheDocument();
   });
@@ -239,10 +239,10 @@ describe("availability page", () => {
     const api = mockApi({ ...kitchen, ...data([starters, mains], [tikka, wings]), "PUT /api/v1/hotels/h1/menu/items/i2/availability": { status: 200, body: { ...wings, available: true } } });
     const ui = userEvent.setup();
     open("/h/h1/availability");
-    await ui.type(await screen.findByPlaceholderText("Search items"), "wing");
+    await ui.type(await screen.findByPlaceholderText("Search menu items"), "wing");
     expect(screen.queryByText("Paneer Tikka")).not.toBeInTheDocument();
     await ui.click(screen.getByRole("switch", { name: "Chicken Wings available" }));
-    expect(await screen.findByText("Everything is available.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Chicken Wings available" })).toBeChecked());
     expect(api.calls.find((c) => c.key === "PUT /api/v1/hotels/h1/menu/items/i2/availability")?.body).toEqual({ available: true });
   });
 
