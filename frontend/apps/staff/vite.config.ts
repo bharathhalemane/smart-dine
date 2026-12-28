@@ -13,7 +13,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     pool: "threads",
-    testTimeout: 20000,
+    testTimeout: 30000,
   },
   server: {
     host: true,

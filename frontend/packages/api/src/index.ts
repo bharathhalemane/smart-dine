@@ -136,3 +136,13 @@ export type {
     StaffBill,
     TableState,
 } from "./floor";
+
+export { waiterApi } from "./waiter";
+export type {
+    ClearableTable,
+    WaiterApi,
+    WaiterAssignment,
+    WaiterOrderAction,
+    WaiterScope,
+    WaiterTask,
+} from "./waiter";

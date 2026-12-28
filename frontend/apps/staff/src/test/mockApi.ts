@@ -15,14 +15,14 @@ export const session = (u = user) => ({ accessToken: "tok", tokenType: "Bearer",
  * so a screen that calls an endpoint we did not expect is caught.
  */
 export function mockApi(routes: Record<string, Handler>) {
-  const calls: { key: string; body: unknown }[] = [];
+  const calls: { key: string; body: unknown; url: string }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input).split("?")[0];
       const key = `${init?.method ?? "GET"} ${path}`;
       const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined; // a photo upload sends a File, not JSON
-      calls.push({ key, body });
+      calls.push({ key, body, url: String(input) });
       const handler = routes[key];
       if (!handler) throw new Error(`Unexpected request: ${key}`);
       const reply = typeof handler === "function" ? handler(body, (init?.headers ?? {}) as Record<string, string>) : handler;

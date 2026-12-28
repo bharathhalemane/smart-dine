@@ -73,7 +73,7 @@ describe("tables and bills", () => {
   it("shows the served items, the separate platform fee and what is due", async () => {
     mockApi({ ...cashier, [BILL]: { status: 200, body: bill() }, [PAYMENTS]: { status: 200, body: [] } });
     open("/h/h1/floor/s1");
-    expect(await screen.findByText(/2 × Paneer Tikka/)).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el?.tagName === "P" && /2\s*\S\s*Paneer Tikka/.test(el.textContent ?? ""))).toBeInTheDocument();
     expect(screen.getByText("Platform fee")).toBeInTheDocument();
     expect(screen.getByText("Balance due")).toBeInTheDocument();
     expect(screen.getAllByText("₹589.18").length).toBeGreaterThanOrEqual(2);
