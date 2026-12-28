@@ -48,7 +48,16 @@ export function KitchenPage() {
   }
 
   const readyCount = queue.filter((order) => order.status === "READY").length;
-  const visibleQueue = useMemo(() => filter === "READY" ? queue.filter((order) => order.status === "READY") : queue, [filter, queue]);
+  const visibleQueue = useMemo(
+    () => {
+      const sortedQueue = [...queue].reverse();
+
+      return filter === "READY"
+        ? sortedQueue.filter((order) => order.status === "READY")
+        : sortedQueue;
+    },
+    [filter, queue]
+  );
   if (!can("KITCHEN_OPERATE")) return <Alert tone="info">You don’t have permission to operate the kitchen.</Alert>;
 
   return (

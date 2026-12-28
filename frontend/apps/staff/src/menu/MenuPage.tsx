@@ -99,11 +99,12 @@ export const MenuPage = () => {
                 )}
             </Card>
 
-            {shown.map((c, index) => (
+           <div className="grid gap-4 xl:grid-cols-3">
+             {shown.map((c, index) => (
                 <Card key={c.id}>
-                    <div className="">
+                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
                         <div className="">
-                            <h3 className="">{c.name}</h3>
+                            <h3 className="font-bold">{c.name}</h3>
                             {c.description && <p className="text-sm text-stone-600">{c.description}</p>}
                         </div>
                         <div className="">
@@ -150,6 +151,7 @@ export const MenuPage = () => {
                     <Link to={`items/new?category=${c.id}`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-700"><Plus className="size-4" aria-hidden />Add an item to {c.name}</Link>
                 </Card>
             ))}
+           </div>
 
             {hidden.length > 0 && (
                 <Card>

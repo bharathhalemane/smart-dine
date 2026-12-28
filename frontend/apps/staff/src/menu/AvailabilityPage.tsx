@@ -80,7 +80,7 @@ export const AvailabilityPage = () => {
     </Alert>}
     {error !== undefined && <Alert tone="error">{describeError(error)}</Alert>}
     {groups.length > 0 &&
-      <div className="grid gap-4 xl:grid-cols-2">{groups.map(({ category, items }) =>
+      <div className="grid gap-4 xl:grid-cols-3">{groups.map(({ category, items }) =>
         <Card key={category.id} className="!p-0">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
             <div>

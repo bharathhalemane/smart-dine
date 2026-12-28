@@ -122,3 +122,17 @@ export type {
     PaymentMethod,
     PaymentTiming,
 } from "./customer-billing";
+
+export { floorApi } from "./floor";
+export type {
+    AddDiscountInput,
+    DiscountType,
+    FloorApi,
+    FloorTable,
+    PaymentReceipt,
+    PaymentRecord,
+    PaymentStatus,
+    RecordPaymentInput,
+    StaffBill,
+    TableState,
+} from "./floor";

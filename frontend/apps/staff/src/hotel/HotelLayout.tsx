@@ -1,6 +1,6 @@
 import { ApiError, type Hotel } from "@qr/api";
 import { AppShell, Button, cn } from "@qr/ui";
-import { ArrowLeftRight, LayoutDashboard, LogOut, QrCode, Settings, ToggleRight, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, LayoutDashboard, LogOut, QrCode, Receipt, Settings, ToggleRight, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { hotels } from "../api";
@@ -57,6 +57,9 @@ export function HotelLayout() {
     { to: ".", label: "Overview", end: true, icon: LayoutDashboard },
     ...(value.can("MANAGE_MENU") ? [{ to: "menu", label: "Menu", end: false, icon: UtensilsCrossed }] : []),
     ...(value.can("TOGGLE_AVAILABILITY") ? [{ to: "availability", label: "Availability", end: false, icon: ToggleRight }] : []),
+    ...(value.can("TAKE_PAYMENT") || value.can("DELIVER_ORDERS") ? [{
+      to: "floor", label: "Bills", end: false, icon: Receipt
+    }] : []),
     ...(value.can("MANAGE_TABLES") ? [{ to: "tables", label: "Tables", end: false, icon: QrCode }] : []),
     ...(value.can("MANAGE_STAFF") ? [{ to: "staff", label: "Staff", end: false, icon: Users }] : []),
     ...(value.can("KITCHEN_OPERATE") ? [{to: "kitchen", label: "Kitchen", end: false, icon: UtensilsCrossed}]: []),

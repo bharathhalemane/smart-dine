@@ -10,8 +10,9 @@ import { PayPanel } from "../components/PayPanel";
 
 interface Loaded { bill: CustomerBill; options: CustomerPaymentOptions; orders: CustomerOrder[]; }
 export function BillPage({ refreshMs = 5000, pollMs, maxPolls }: { refreshMs?: number; pollMs?: number; maxPolls?: number }) {
-  const [data, setData] = useState<Loaded>();
+  const [data, setData] = useState<Loaded>();  
   const [error, setError] = useState("");
+  const [restaurant, setRestaurant] = useState("");
   const active = useRef(true);
 
   const load = useCallback(async () => {
@@ -29,6 +30,14 @@ export function BillPage({ refreshMs = 5000, pollMs, maxPolls }: { refreshMs?: n
     } catch { 
       if (active.current) setError("Scan the table QR code to see the bill for this visit."); 
     }
+  }, []);
+
+  useEffect(() => {
+    let on = true;
+    customerApi.menu().then((menu) => {
+      if (on) setRestaurant(menu.hotelName);
+    }, () => undefined);
+    return () => { on = false; };
   }, []);
 
   useEffect(() => { 
@@ -53,7 +62,7 @@ export function BillPage({ refreshMs = 5000, pollMs, maxPolls }: { refreshMs?: n
           <ReceiptText className="size-5" />
         </span>
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">Foodies Kitchen</p>
+          {restaurant && <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">{restaurant}</p>}
           <h1 className="text-xl font-bold sm:text-2xl">{data ? `Bill · Table ${data.bill.tableNumber}` : "Your bill"}</h1>
           {data?.bill.billNumber && <p className="text-xs text-slate-500">Bill no. {data.bill.billNumber}</p>}
         </div>
@@ -68,11 +77,11 @@ export function BillPage({ refreshMs = 5000, pollMs, maxPolls }: { refreshMs?: n
       }
     {!data && error && <Alert tone="error">{error}</Alert>}
 
-    {data && <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs">
+    {/* {data && <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs">
       <span className="flex items-center gap-2 font-medium text-slate-600">
         <span className="size-2 rounded-full bg-teal-500" /> Bill updates automatically</span>
         <span className="text-slate-400">Every 5 seconds</span>
-      </div>}
+      </div>} */}
     {data && waiting && <Card className="!p-4">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-brand-700">

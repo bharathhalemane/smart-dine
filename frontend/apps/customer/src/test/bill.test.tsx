@@ -68,6 +68,18 @@ describe("the bill", () => {
     expect(screen.getByRole("button", { name: "Pay ₹526.18 online" })).toBeInTheDocument();
   });
 
+  it("shows the real restaurant name, never a made-up one", async () => {
+    mockApi({
+      [BILL]: { status: 200, body: bill() },
+      [OPTIONS]: { status: 200, body: options() },
+      "GET /api/v1/customer/menu": { status: 200, body: { hotelId: "h1", hotelName: "Spice Garden", currency: "INR", categories: [] } },
+    });
+    open();
+
+    expect(await screen.findByText("Spice Garden")).toBeInTheDocument();
+    expect(screen.queryByText("Foodies Kitchen")).not.toBeInTheDocument();
+  });
+
   it("offers no online button when online payment is not available for the restaurant", async () => {
     mockApi({
       [BILL]: { status: 200, body: bill() },

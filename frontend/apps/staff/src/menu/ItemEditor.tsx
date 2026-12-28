@@ -38,9 +38,9 @@ export function ItemEditor() {
   }
 
   return (
-    <div className="max-w-xl space-y-4">
-      <Link to={`/h/${hotel.id}/menu`} className="inline-flex min-h-11 items-center gap-1 text-sm underline">
-        <ArrowLeft className="size-4" aria-hidden />Back to menu
+    <div className="max-w space-y-4">
+      <Link to={`/h/${hotel.id}/menu`} className="inline-flex min-h-11 items-center gap-1 text-sm">
+        Back to Menu
       </Link>
       <EditorBody
         key={existing.data?.id ?? "new"}
@@ -60,7 +60,7 @@ function EditorBody({ initial, categories, defaultCategory }: {
 }) {
   const [item, setItem] = useState(initial);
   return (
-    <>
+    <div className={item ? "grid gap-4 xl:grid-cols-2" : ""}>
       <ItemDetails item={item} categories={categories} defaultCategory={defaultCategory} onSaved={setItem} />
       {item && (
         <>
@@ -70,7 +70,7 @@ function EditorBody({ initial, categories, defaultCategory }: {
           <HideCard item={item} />
         </>
       )}
-    </>
+    </div>
   );
 }
 

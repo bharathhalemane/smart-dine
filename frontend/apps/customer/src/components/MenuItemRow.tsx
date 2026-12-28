@@ -28,7 +28,7 @@ export function MenuItemRow({ item, currency, inCart, onAddSimple, onRemoveSimpl
   const custom = isCustomizable(item);
 
   return (
-    <article className="flex gap-4 border-b border-stone-100 py-5 last:border-b-0">
+    <article className="flex gap-4 border-b border-stone-300 py-5 last:border-b-0">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <DietMark diet={item.diet} />
@@ -85,7 +85,7 @@ export function MenuItemRow({ item, currency, inCart, onAddSimple, onRemoveSimpl
           </button>
         )}
 
-        {item.available && custom && <span className="-mt-1 text-center text-[11px] text-stone-500">Customisable</span>}
+        {item.available && custom && <span className="-mt-1 text-center text-[11px] text-stone-500">Customizable</span>}
       </div>
     </article>
   );
