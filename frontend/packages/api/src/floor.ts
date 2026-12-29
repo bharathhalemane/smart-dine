@@ -58,6 +58,61 @@ export interface AddDiscountInput {
     reason: string;
 }
 
+export interface PrintableLine{
+    name: string;
+    variant: string | null;
+    options: string[] | null;
+    quantity: number;
+    unitPriceMinor: number;
+    lineTotalMinor: number;
+}
+
+export interface PrintableCharge{
+    label: string;
+    amountMinor: number;
+}
+
+export interface PrintablePaid {
+    method: PaymentMethod;
+    amountMinor: number;
+    at: string;
+    reference: string | null;
+}
+
+export interface PrintableRestaurant {
+    name: string;
+    legalName: string | null;
+    address: string | null;
+    phone: string | null;
+    gstin: string | null;
+    state: string | null;
+}
+
+export interface PrintableBill {
+    billNumber: string | null;
+    generatedAt: string;
+    restaurant: PrintableRestaurant;
+    tableNumber: string;
+    currency: string;
+    lines: PrintableLine[];
+    subtotalMinor: number;
+    discounts: PrintableCharge[];
+    discountMinor: number;
+    serviceChargeBps: number;
+    serviceChargeMinor: number;
+    taxName: string | null;
+    taxRateBps: number;
+    taxInclusive: boolean;
+    taxMinor: number;
+    platformFeeMinor: number;
+    totalMinor: number;
+    payments: PrintablePaid[];
+    paidMinor: number;
+    balanceMinor: number;
+    paid: boolean;
+    complete: boolean;
+}
+
 
 export const floorApi = (api: ApiClient) => {
     const hotel = (hotelId: string) => `/api/v1/hotels/${encodeURIComponent(hotelId)}`;
@@ -66,6 +121,7 @@ export const floorApi = (api: ApiClient) => {
     return {
         floor: (hotelId: string) => api.get<FloorTable[]>(`${hotel(hotelId)}/floor`),
         bill: (hotelId: string, sessionId: string) => api.get<StaffBill>(`${session(hotelId, sessionId)}/bill`),
+        printable: (hotelId: string, sessionId: string) => api.get<PrintableBill>(`${session(hotelId, sessionId)}/bill/print`),
         payments: (hotelId: string, sessionId: string) => api.get<PaymentRecord[]>(`${session(hotelId, sessionId)}/payments`),
 
         recordPayment: (hotelId: string, sessionId: string, input: RecordPaymentInput, idempotencyKey: string) => api.post<PaymentReceipt>(`${session(hotelId, sessionId)}/payments`, { body: input, idempotencyKey }),

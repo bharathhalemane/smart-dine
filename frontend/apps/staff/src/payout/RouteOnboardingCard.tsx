@@ -9,6 +9,7 @@ import { routeOnboarding } from "../api";
 import { describeError } from "../errors";
 import { useHotel } from "../hotel/HotelContext";
 import { RouteOnboardingForm } from "./RouteOnboardingForm";
+import { ApiError } from "@qr/api";
 
 const labels: Record<RouteOnboardingStatus, string> = {
     NOT_STARTED: "Not started",
@@ -69,6 +70,13 @@ interface RouteOnboardingCardProps {
     hotelId: string;
 }
 
+ const describeSubmitError = (error: unknown): string => {
+        if (error instanceof ApiError && error.fieldErrors.length > 0) {
+            return `${describeError(error)}: ${error.fieldErrors.map((e) => `${e.field} ${e.message}`).join("; ")}`;
+        }
+        return describeError(error);
+    };
+
 export function RouteOnboardingCard({ hotelId }: RouteOnboardingCardProps) {
     const { hotel } = useHotel();
     const [view, setView] = useState<RouteOnboardingView>();
@@ -103,7 +111,7 @@ export function RouteOnboardingCard({ hotelId }: RouteOnboardingCardProps) {
             
             setView(updatedView);
         } catch (error) {
-            setSubmitError(describeError(error));
+            setSubmitError(describeSubmitError(error));
             // Reload in case the server saved progress before returning the error.
             await refresh();
         } finally {
@@ -113,6 +121,8 @@ export function RouteOnboardingCard({ hotelId }: RouteOnboardingCardProps) {
 
     const status = view?.status ?? "NOT_STARTED";
     const showForm = canSubmitStatuses.has(status);
+
+   
 
     return (
         <Card className="space-y-4">

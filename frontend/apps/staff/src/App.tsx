@@ -24,6 +24,7 @@ import { QrSheetPage } from "./tables/QrSheetPage";
 
 import { KitchenPage } from "./kitchen/KitchenPage";
 import { FloorPage } from "./floor/FloorPage";
+import { PrintBillPage } from "./floor/PrintBillPage";
 import { TableBillPage } from "./floor/TableBillPage";
 import { ServicePage } from "./waiter/ServicePage";
 
@@ -54,6 +55,7 @@ export function App() {
           <Route path="service" element={ <ServicePage />} />
           <Route path="floor" element={<FloorPage />} />
           <Route path="floor/:sessionId" element={<TableBillPage />} />
+          <Route path="floor/:sessionId/print" element={<PrintBillPage />} />
           <Route path="menu/items/new" element={<ItemEditor />} />
           <Route path="menu/items/:itemId" element={<ItemEditor />} />
           <Route path="availability" element={ <AvailabilityPage />} />
