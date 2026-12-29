@@ -6,16 +6,18 @@ export type TableState = "FREE" | "OCCUPIED" | "BILL_REQUESTED";
 export type DiscountType = "PERCENT" | "FLAT";
 export type PaymentStatus = "RECORDED" | "VOIDED";
 
+/** One table on the floor. sessionId is null while the table is free. */
 export interface FloorTable {
     tableId: string;
     number: string;
-    capacity: string | null;
+    capacity: number;
     section: string | null;
     state: TableState;
     sessionId: string | null;
     sessionOpenedAt: string | null;
 }
 
+/** The staff view of a bill is the same shape the guest sees; staff also get discount ids and reasons. */
 export type StaffBill = CustomerBill;
 
 export interface PaymentRecord {
@@ -58,7 +60,8 @@ export interface AddDiscountInput {
     reason: string;
 }
 
-export interface PrintableLine{
+/** One printed line: the guest-facing name, never internal ids. */
+export interface PrintableLine {
     name: string;
     variant: string | null;
     options: string[] | null;
@@ -67,7 +70,23 @@ export interface PrintableLine{
     lineTotalMinor: number;
 }
 
-export interface PrintableCharge{
+/** The printed bill has no guest names, so identical dishes merge across the whole table. */
+export function mergePrintableLines(lines: PrintableLine[]): PrintableLine[] {
+    const merged = new Map<string, PrintableLine>();
+    for (const line of lines) {
+        const key = JSON.stringify([line.name, line.variant, line.options, line.unitPriceMinor]);
+        const found = merged.get(key);
+        if (found) {
+            found.quantity += line.quantity;
+            found.lineTotalMinor += line.lineTotalMinor;
+        } else {
+            merged.set(key, { ...line });
+        }
+    }
+    return [...merged.values()];
+}
+
+export interface PrintableCharge {
     label: string;
     amountMinor: number;
 }
@@ -88,6 +107,7 @@ export interface PrintableRestaurant {
     state: string | null;
 }
 
+/** Everything a printed bill shows. All amounts are in paise; the screen adds the PAID / DUPLICATE marks. */
 export interface PrintableBill {
     billNumber: string | null;
     generatedAt: string;
@@ -113,7 +133,6 @@ export interface PrintableBill {
     complete: boolean;
 }
 
-
 export const floorApi = (api: ApiClient) => {
     const hotel = (hotelId: string) => `/api/v1/hotels/${encodeURIComponent(hotelId)}`;
     const session = (hotelId: string, sessionId: string) => `${hotel(hotelId)}/sessions/${encodeURIComponent(sessionId)}`;
@@ -121,12 +140,17 @@ export const floorApi = (api: ApiClient) => {
     return {
         floor: (hotelId: string) => api.get<FloorTable[]>(`${hotel(hotelId)}/floor`),
         bill: (hotelId: string, sessionId: string) => api.get<StaffBill>(`${session(hotelId, sessionId)}/bill`),
-        printable: (hotelId: string, sessionId: string) => api.get<PrintableBill>(`${session(hotelId, sessionId)}/bill/print`),
-        payments: (hotelId: string, sessionId: string) => api.get<PaymentRecord[]>(`${session(hotelId, sessionId)}/payments`),
-
-        recordPayment: (hotelId: string, sessionId: string, input: RecordPaymentInput, idempotencyKey: string) => api.post<PaymentReceipt>(`${session(hotelId, sessionId)}/payments`, { body: input, idempotencyKey }),
-        addDiscount: (hotelId: string, sessionId: string, input: AddDiscountInput) => api.post<StaffBill>(`${session(hotelId, sessionId)}/bill/discounts`, { body: input }),
-        removeDiscount: (hotelId: string, sessionId: string, discountId: string) => api.delete<StaffBill>(`${session(hotelId, sessionId)}/bill/discounts/${encodeURIComponent(discountId)}`),
+        printable: (hotelId: string, sessionId: string) =>
+            api.get<PrintableBill>(`${session(hotelId, sessionId)}/bill/print`),
+        payments: (hotelId: string, sessionId: string) =>
+            api.get<PaymentRecord[]>(`${session(hotelId, sessionId)}/payments`),
+        /** Pass the same idempotencyKey when retrying the same payment, so it is never recorded twice. */
+        recordPayment: (hotelId: string, sessionId: string, input: RecordPaymentInput, idempotencyKey: string) =>
+            api.post<PaymentReceipt>(`${session(hotelId, sessionId)}/payments`, { body: input, idempotencyKey }),
+        addDiscount: (hotelId: string, sessionId: string, input: AddDiscountInput) =>
+            api.post<StaffBill>(`${session(hotelId, sessionId)}/bill/discounts`, { body: input }),
+        removeDiscount: (hotelId: string, sessionId: string, discountId: string) =>
+            api.delete<StaffBill>(`${session(hotelId, sessionId)}/bill/discounts/${encodeURIComponent(discountId)}`),
     };
 };
 

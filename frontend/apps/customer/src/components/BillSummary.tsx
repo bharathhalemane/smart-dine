@@ -1,3 +1,4 @@
+import { mergeBillLines } from "@qr/api";
 import type { CustomerBill } from "../api/customerApi";
 import { formatMoney } from "@qr/ui";
 
@@ -16,7 +17,7 @@ function Row({ label, value, note, strong }: { label: string; value: string; not
 /** The itemised bill. The platform fee is its own line, never mixed into the food or the restaurant's tax. */
 export function BillSummary({ bill }: { bill: CustomerBill }) {
   const money = (minor: number) => formatMoney(minor, bill.currency);
-  const items = bill.lines.filter((line) => line.type !== "PLATFORM_FEE");
+  const items = mergeBillLines(bill.lines.filter((line) => line.type !== "PLATFORM_FEE"));
 
   return (
     <div className="space-y-4">

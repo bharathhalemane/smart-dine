@@ -70,6 +70,14 @@ describe("printing a table bill", () => {
     expect(screen.queryByText("DUPLICATE")).not.toBeInTheDocument();
   });
 
+  it("prints the same dish ordered twice as one row", async () => {
+    const dish = { name: "Gobi manchurian dry", variant: "Half", options: null, quantity: 1, unitPriceMinor: 4000, lineTotalMinor: 4000 };
+    mockApi({ ...cashier, [PRINT]: { status: 200, body: printable({ lines: [dish, { ...dish, quantity: 2, lineTotalMinor: 8000 }] }) } });
+    open("/h/h1/floor/s1/print");
+    expect(await screen.findByText("3 × Gobi manchurian dry (Half)")).toBeInTheDocument();
+    expect(screen.queryByText("1 × Gobi manchurian dry (Half)")).not.toBeInTheDocument();
+  });
+
   it("marks a settled bill PAID and lists how it was paid", async () => {
     mockApi({
       ...cashier,
@@ -146,6 +154,17 @@ describe("printing a table bill", () => {
     open("/h/h1/floor/s1");
     await ui.click(await screen.findByRole("link", { name: /Print bill/ }));
     expect(await screen.findByText("GSTIN: 29ABCDE1234F1Z5")).toBeInTheDocument();
+  });
+
+  it("shows the same dish ordered again by the same guest as one row on the table bill", async () => {
+    const row = { ...staffBill.lines[0]!, itemName: "Gobi manchurian dry", variantName: "Half", quantity: 1, unitPriceMinor: 4000, lineTotalMinor: 4000 };
+    mockApi({
+      ...cashier,
+      [BILL]: { status: 200, body: { ...staffBill, lines: [row, { ...row, orderId: "o2" }, { ...row, orderId: "o3", quantity: 2, lineTotalMinor: 8000 }] } },
+      [PAYMENTS]: { status: 200, body: [] },
+    });
+    open("/h/h1/floor/s1");
+    expect(await screen.findByText("4 × Gobi manchurian dry (Half)")).toBeInTheDocument();
   });
 
   it("offers to print the receipt right after a payment is recorded", async () => {

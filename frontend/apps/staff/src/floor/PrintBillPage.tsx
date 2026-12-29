@@ -1,4 +1,4 @@
-import type { PrintableBill } from "@qr/api";
+import { mergePrintableLines, type PrintableBill } from "@qr/api";
 import { Alert, Button, formatMoney } from "@qr/ui";
 import { ArrowLeft, Printer } from "lucide-react";
 import { useState } from "react";
@@ -87,7 +87,7 @@ const Sheet = ({ bill, paper, duplicate }: { bill: PrintableBill; paper: Paper; 
       </div>
 
       <ul className="space-y-1">
-        {bill.lines.map((line, index) => (
+        {mergePrintableLines(bill.lines).map((line, index) => (
           <li key={index}>
             <div className="flex justify-between gap-3">
               <span className="min-w-0 font-medium">

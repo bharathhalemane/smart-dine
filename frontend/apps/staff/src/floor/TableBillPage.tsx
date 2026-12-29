@@ -1,4 +1,4 @@
-import type { PaymentRecord } from "@qr/api";
+import { mergeBillLines, type PaymentRecord } from "@qr/api";
 import { Alert, Badge, Card, buttonStyles, formatMoney } from "@qr/ui";
 import { ArrowLeft, Printer, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -60,7 +60,7 @@ export const TableBillPage = () => {
 
   const { bill, payments } = loaded.data;
   const money = (minor: number) => formatMoney(minor, bill.currency);
-  const items = bill.lines.filter((line) => line.type === "ITEM");
+  const items = mergeBillLines(bill.lines.filter((line) => line.type === "ITEM"));
   const open = bill.sessionStatus !== "CLOSED";
   const recorded: PaymentRecord[] = payments.filter((p) => p.status === "RECORDED");
   const settled = bill.balanceMinor === 0 && bill.paidMinor > 0;
@@ -83,7 +83,7 @@ export const TableBillPage = () => {
           {items.length > 0 && (
             <Link
               to="print"
-              className={buttonStyles({ variant: "secondary", className: "min-h-10! px-3! text-sm!" })}
+              className={buttonStyles({ variant: "secondary", className: "!min-h-10 !px-3 !text-sm" })}
             >
               <Printer className="size-4" aria-hidden /> Print bill
             </Link>
@@ -102,12 +102,12 @@ export const TableBillPage = () => {
       {justPaid && (
         <Alert tone="success">
           Payment recorded.{" "}
-          <Link to="print" className="font-semibold">Print receipt</Link>
+          <Link to="print" className="font-semibold underline">Print receipt</Link>
         </Alert>
       )}
       {actionError !== undefined && <Alert tone="error">{describeError(actionError)}</Alert>}
 
-      <Card className="p-0!">
+      <Card className="!p-0">
         <h2 className="border-b border-slate-100 px-4 py-3 text-lg font-bold">Served items</h2>
         {items.length === 0 ? (
           <p className="px-4 py-6 text-sm text-slate-500">Nothing has been served yet.</p>
@@ -162,7 +162,7 @@ export const TableBillPage = () => {
       </Card>
 
       {recorded.length > 0 && (
-        <Card className="p-0!">
+        <Card className="!p-0">
           <h2 className="border-b border-slate-100 px-4 py-3 text-lg font-bold">Payments</h2>
           <ul className="divide-y divide-slate-100 px-4">
             {recorded.map((p) => (

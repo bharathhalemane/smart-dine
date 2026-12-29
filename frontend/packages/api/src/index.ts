@@ -107,7 +107,7 @@ export type {
     UpdateBillingProfileInput,
 } from "./billing-profile";
 
-export { customerBillingApi } from "./customer-billing";
+export { customerBillingApi, mergeBillLines } from "./customer-billing";
 export type {
     BillLine,
     BillLineType,
@@ -123,7 +123,7 @@ export type {
     PaymentTiming,
 } from "./customer-billing";
 
-export { floorApi } from "./floor";
+export { floorApi, mergePrintableLines } from "./floor";
 export type {
     AddDiscountInput,
     DiscountType,

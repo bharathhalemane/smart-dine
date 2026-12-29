@@ -18,6 +18,25 @@ export interface BillLine {
     type: BillLineType;
 }
 
+/**
+ * Shows the same dish ordered more than once as one row. Rows merge only when the guest, dish, size, add-ons,
+ * price and note all match, so "who ordered what" stays exact. Totals are never changed, only how rows are grouped.
+ */
+export function mergeBillLines(lines: BillLine[]): BillLine[] {
+    const merged = new Map<string, BillLine>();
+    for (const line of lines) {
+        const key = JSON.stringify([line.type, line.customerLabel, line.itemName, line.variantName, line.options, line.unitPriceMinor, line.note]);
+        const found = merged.get(key);
+        if (found) {
+            found.quantity += line.quantity;
+            found.lineTotalMinor += line.lineTotalMinor;
+        } else {
+            merged.set(key, { ...line });
+        }
+    }
+    return [...merged.values()];
+}
+
 export interface GuestTotal {
     label: string;
     subtotalMinor: number;
