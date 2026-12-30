@@ -82,9 +82,16 @@ app:
     cookie-same-site: Lax
     cookie-max-age-seconds: 43200
   payments:
-    encryption-key: ${APP_PAYMENTS_ENCRYPTION_KEY:}   # base64 of 32 random bytes; required to store provider keys
+    encryption-key: ${APP_PAYMENTS_ENCRYPTION_KEY}   # base64 of 32 random bytes; required to store provider keys
     razorpay:
       base-url: https://api.razorpay.com
+    dev:
+      online-without-route: ${APP_DEV_ONLINE_WITHOUT_ROUTE:false}
+    platform:
+      razorpay:
+        key-id: ${APP_RAZORPAY_KEY_ID:}
+        key-secret: ${APP_RAZORPAY_KEY_SECRET:}
+        webhook-secret: ${APP_RAZORPAY_WEBHOOK_SECRET:}
   billing:
     platform-fee-default-minor: ${APP_PLATFORM_FEE_DEFAULT_MINOR:118}
   held-orders:
@@ -103,11 +110,7 @@ app:
     order-per-minute-per-guest: 20
     order-per-minute-per-ip: 200
     general-per-minute: 600
-  platform:
-    razorpay:
-      key-id: ${APP_RAZORPAY_KEY_ID:}
-      key-secret: ${APP_RAZORPAY_KEY_SECRET:}
-      webhook-secret: ${APP_RAZORPAY_WEBHOOK_SECRET:}
+
 
 
 springdoc:
