@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -162,6 +163,33 @@ public class OnlinePaymentWebhookService {
             return;
         }
         dispatch(root, null);
+    }
+
+    /** The safety net: ask the provider whether this attempt was paid, and count it the same way the webhook would. */
+    public void syncFromProvider(OnlinePayment attempt) {
+        if (attempt.getStatus() != OnlinePaymentStatus.CREATED) {
+            return;
+        }
+        try {
+            ProviderCredentials credentials = attempt.isPlatformAccount()
+                    ? accounts.platformCredentials().orElse(null)
+                    : providerConfigs.find(attempt.getHotelId()).map(providerConfigs::credentials).orElse(null);
+            if (credentials == null) {
+                return;
+            }
+            for (JsonNode payment : providers.get(attempt.getProvider())
+                    .fetchOrderPayments(credentials, attempt.getProviderOrderId())) {
+                if ("captured".equals(payment.path("status").asText(""))) {
+                    ObjectNode event = json.createObjectNode();
+                    event.put("event", "payment.captured");
+                    event.putObject("payload").putObject("payment").set("entity", payment);
+                    dispatch(event, attempt.isPlatformAccount() ? null : attempt.getHotelId());
+                    return;
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not check the provider for attempt {}: {}", attempt.getId(), e.getMessage());
+        }
     }
 
     private JsonNode parse(byte[] rawBody) {

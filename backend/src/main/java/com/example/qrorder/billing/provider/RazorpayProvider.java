@@ -1,5 +1,6 @@
 package com.example.qrorder.billing.provider;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
@@ -10,9 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Duration;
-import java.util.Base64;
-import java.util.HexFormat;
-import java.util.Map;
+import java.util.*;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -80,6 +79,32 @@ public class RazorpayProvider implements PaymentProvider {
                     signature.strip().toLowerCase().getBytes(StandardCharsets.UTF_8));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("HMAC-SHA256 not available", e);
+        }
+    }
+
+    @Override
+    public List<JsonNode> fetchOrderPayments(ProviderCredentials credentials, String providerOrderId) {
+        try {
+            String basic = Base64.getEncoder().encodeToString(
+                    (credentials.keyId() + ":" + credentials.keySecret()).getBytes(StandardCharsets.UTF_8));
+            HttpRequest request = HttpRequest.newBuilder(
+                            URI.create(baseUrl + "/v1/orders/" + providerOrderId + "/payments"))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Authorization", "Basic " + basic)
+                    .GET()
+                    .build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() / 100 != 2) {
+                throw new ProviderException("Razorpay would not list the payments (HTTP " + response.statusCode() + ")");
+            }
+            List<JsonNode> found = new ArrayList<>();
+            json.readTree(response.body()).path("items").forEach(found::add);
+            return found;
+        } catch (IOException e) {
+            throw new ProviderException("Could not reach Razorpay", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ProviderException("Interrupted while calling Razorpay", e);
         }
     }
 }

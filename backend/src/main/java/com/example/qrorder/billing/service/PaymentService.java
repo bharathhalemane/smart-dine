@@ -217,7 +217,7 @@ public class PaymentService {
     }
 
     /** A write conflict between two transactions: safe to try again. */
-    static boolean isTransient(Throwable error) {
+    public static boolean isTransient(Throwable error) {
         for (Throwable t = error; t != null; t = t.getCause()) {
             if (t instanceof MongoException mongo
                     && (mongo.hasErrorLabel("TransientTransactionError") || mongo.getCode() == 112

@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
+import com.fasterxml.jackson.databind.JsonNode;
 
 @Component
 public class PaymentProviders {
@@ -22,4 +23,11 @@ public class PaymentProviders {
         }
         return provider;
     }
+
+    /** The payments the provider has seen for one of our orders. Empty if the provider cannot say. */
+    List<JsonNode> fetchOrderPayments(
+            ProviderCredentials credentials, String providerOrderId) {
+        return List.of();
+    }
+
 }

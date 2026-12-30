@@ -17,7 +17,10 @@ import com.example.qrorder.common.error.ErrorCode;
 import com.example.qrorder.common.security.Tokens;
 import com.example.qrorder.dining.service.CustomerContext;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.bson.types.ObjectId;
 import org.springframework.dao.DuplicateKeyException;
@@ -40,10 +43,13 @@ public class OnlinePaymentService {
     private final PaymentProviders providers;
     private final RoutePaymentEligibilityService routeEligibility;
     private final Clock clock;
+    private final OnlinePaymentWebhookService webhooks;
+    private final java.util.concurrent.ConcurrentHashMap<String, Instant> lastSync = new ConcurrentHashMap<>();
+    private static final Duration SYNC_EVERY = Duration.ofSeconds(5);
 
     public OnlinePaymentService(OnlinePaymentRepository attempts, BillService bills,
                                 PaymentSettingsService settings, PaymentAccountResolver accounts,
-                                PaymentProviders providers, Clock clock, RoutePaymentEligibilityService routeEligibility) {
+                                PaymentProviders providers, Clock clock, RoutePaymentEligibilityService routeEligibility, OnlinePaymentWebhookService webhooks) {
         this.attempts = attempts;
         this.bills = bills;
         this.settings = settings;
@@ -51,6 +57,7 @@ public class OnlinePaymentService {
         this.providers = providers;
         this.routeEligibility = routeEligibility;
         this.clock = clock;
+        this.webhooks = webhooks;
     }
 
     public Started start(CustomerContext customer, String idempotencyKey, StartOnlinePaymentRequest request) {
@@ -117,9 +124,18 @@ public class OnlinePaymentService {
     }
 
     public OnlinePaymentView get(CustomerContext customer, String attemptId) {
-        return attempts.findByIdAndDiningSessionId(attemptId, customer.diningSessionId())
-                .map(OnlinePaymentView::from)
+        OnlinePayment attempt = attempts.findByIdAndDiningSessionId(attemptId, customer.diningSessionId())
                 .orElseThrow(() -> DomainException.notFound("Payment"));
+        if (attempt.getStatus() == com.example.qrorder.billing.model.OnlinePaymentStatus.CREATED) {
+            Instant now = clock.instant();
+            Instant last = lastSync.get(attemptId);
+            if (last == null || now.isAfter(last.plus(SYNC_EVERY))) {
+                lastSync.put(attemptId, now);
+                webhooks.syncFromProvider(attempt);
+                attempt = attempts.findByIdAndDiningSessionId(attemptId, customer.diningSessionId()).orElse(attempt);
+            }
+        }
+        return OnlinePaymentView.from(attempt);
     }
 
     private Started replay(OnlinePayment existing, String requestHash) {

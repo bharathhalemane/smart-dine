@@ -1,5 +1,9 @@
 package com.example.qrorder.billing.provider;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.util.List;
+
 /** What a payment provider must do for us. Razorpay is the first; another one is another implementation. */
 public interface PaymentProvider {
 
@@ -10,4 +14,6 @@ public interface PaymentProvider {
 
     /** True only if signature is the provider's signature of exactly these bytes. */
     boolean verifyWebhook(ProviderCredentials credentials, byte[] rawBody, String signature);
+
+    List<JsonNode> fetchOrderPayments(ProviderCredentials credentials, String providerOrderId);
 }

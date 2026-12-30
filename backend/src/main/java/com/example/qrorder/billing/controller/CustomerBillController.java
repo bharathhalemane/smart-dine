@@ -2,6 +2,7 @@ package com.example.qrorder.billing.controller;
 
 import com.example.qrorder.billing.dto.BillResponse;
 import com.example.qrorder.billing.service.BillService;
+import com.example.qrorder.billing.service.PaymentService;
 import com.example.qrorder.dining.service.CustomerCookies;
 import com.example.qrorder.dining.service.CustomerSessionService;
 import org.springframework.http.CacheControl;
@@ -27,6 +28,23 @@ public class CustomerBillController {
     @GetMapping
     public ResponseEntity<BillResponse> get(
             @CookieValue(name = CustomerCookies.NAME, required = false) String cookie) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(bills.forCustomer(customers.resolve(cookie)));
+        var customer = customers.resolve(cookie);
+        BillResponse bill = null;
+        for (int attempt = 0; bill == null; attempt++) {
+            try {
+                bill = bills.forCustomer(customer);
+            } catch (RuntimeException e) {
+                if (attempt >= 3 || !PaymentService.isTransient(e)) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(20L * (attempt + 1));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(bill);
     }
 }
