@@ -89,7 +89,10 @@ export type {
     StaffOrderDetail,
 } from "./order-flow";
 
+
 export {routeOnboardingApi} from "./payout-onboarding";
+export { paymentSettingsApi } from "./payment-settings";
+export type { HotelPaymentSettings, PaymentSettingsApi, UpdateHotelPaymentSettingsInput } from "./payment-settings";
 
 export type {
     RouteAddressInput,

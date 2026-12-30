@@ -13,7 +13,7 @@ import { CreateHotel } from "./pages/CreateHotel";
 import { Hotels } from "./pages/Hotels";
 import { HotelLayout } from "./hotel/HotelLayout";
 import { Overview } from "./hotel/Overview";
-import { AccessSettings, BillingSettings, GeneralSettings, PayoutSettings, Settings } from "./hotel/Settings";
+import { AccessSettings, BillingSettings, GeneralSettings, PaymentsSettings,PayoutSettings, Settings } from "./hotel/Settings";
 
 import { AcceptInvitation } from "./pages/AcceptInvitation";
 import { StaffPage } from "./staff/StaffPage";
@@ -67,6 +67,7 @@ export function App() {
           <Route index element={<GeneralSettings/>}/>
             <Route path="access" element={<AccessSettings/>}/>
             <Route path="billing" element={<BillingSettings/>}/>
+            <Route path="payments" element={<PaymentsSettings />}/>
             <Route path="payouts" element={<PayoutSettings />}/>
           </Route>
         </Route>

@@ -10,7 +10,8 @@ import {
     routeOnboardingApi,
     billingProfileApi,
     floorApi,
-    waiterApi
+    waiterApi,
+    paymentSettingsApi
 } from "@qr/api";
 
 let signedOutListener: () => void = () => undefined;
@@ -32,3 +33,4 @@ export const routeOnboarding = routeOnboardingApi(api);
 export const billingProfile = billingProfileApi(api);
 export const floor = floorApi(api);
 export const waiter = waiterApi(api);
+export const paymentSettings = paymentSettingsApi(api);

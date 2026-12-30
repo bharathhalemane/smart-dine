@@ -1,8 +1,9 @@
-import { Building2, Landmark, ReceiptText, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Building2, Landmark, ReceiptText, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { Alert, Card, cn } from "@qr/ui";
 import { hotels } from "../api";
 import { BillingProfileCard } from "../billing/BillingProfileCard";
+import { PaymentSettingsCard } from "../payments/PaymentSettingsCard";
 import { RouteOnboardingCard } from "../payout/RouteOnboardingCard";
 import { HotelForm } from "./HotelForm";
 import { useHotel } from "./HotelContext";
@@ -12,6 +13,7 @@ const sections: { to: string; label: string; end: boolean; icon: LucideIcon }[] 
     { to: ".", label: "General", end: true, icon: Building2 },
     { to: "access", label: "Staff access", end: false, icon: ShieldCheck },
     { to: "billing", label: "Billing", end: false, icon: ReceiptText },
+    { to: "payments", label: "Payments", end: false, icon: Wallet },
     { to: "payouts", label: "Payouts", end: false, icon: Landmark },
 ];
 
@@ -80,6 +82,15 @@ export const PayoutSettings = () => {
     return (
         <div className="max-w-3xl">
             <RouteOnboardingCard key={hotel.id} hotelId={hotel.id} />
+        </div>
+    );
+};
+
+export const PaymentsSettings = () => {
+    const { hotel } = useHotel();
+    return (
+        <div className="max-w-3xl">
+            <PaymentSettingsCard key={hotel.id} hotelId={hotel.id} />
         </div>
     );
 };
