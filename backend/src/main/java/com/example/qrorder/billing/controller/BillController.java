@@ -33,4 +33,5 @@ public class BillController {
     public PrintableBill print(@CurrentTenant TenantContext tenant, @PathVariable("sessionId") String sessionId){
         return printing.forStaff(tenant, sessionId);
     }
+
 }

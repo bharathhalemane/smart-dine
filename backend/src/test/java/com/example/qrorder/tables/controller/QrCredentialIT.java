@@ -117,7 +117,7 @@ class QrCredentialIT extends AbstractIntegrationTest {
         String scanUrl = JsonPath.read(result.getResponse().getContentAsString(), "$.scanUrl");
 
         assertThat(token).hasSize(43);
-        assertThat(scanUrl).isEqualTo("http://localhost:5173/t/" + token);
+        assertThat(scanUrl).endsWith("/t/" + token); // the host comes from APP_QR_CUSTOMERBASEURL, so it differs per machine
 
         QrCredential stored = credentials.findAll().get(0);
         assertThat(stored.getTokenHash()).isEqualTo(Tokens.sha256(token)).isNotEqualTo(token);

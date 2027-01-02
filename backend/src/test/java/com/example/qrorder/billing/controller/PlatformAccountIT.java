@@ -50,7 +50,7 @@ class PlatformAccountIT extends AbstractIntegrationTest {
     private static final String PLATFORM_WHSEC = "platform-whsec-123456";
     private static final String BODY = """
             {"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_p1","order_id":"order_p1",
-            "amount":10000,"currency":"INR","fee":236,"tax":36}}}}""";
+            "amount":10118,"currency":"INR","fee":236,"tax":36}}}}""";
 
     @Autowired MockMvc mvc;
     @Autowired MongoTemplate mongo;
@@ -73,8 +73,8 @@ class PlatformAccountIT extends AbstractIntegrationTest {
         hotelId = mongo.insert(new Hotel("plat-hotel", "Plat Hotel", "x", null, "Asia/Kolkata", "INR", now)).getId();
         String sessionId = mongo.insert(new DiningSession(hotelId, "t-1", "T1", now)).getId();
         Order order = mongo.insert(new Order(hotelId, sessionId, "t-1", "T1", "cust-x", "Guest 1", "INR",
-                List.of(new OrderLine("item-x", "Naan", Diet.VEG, null, null, List.of(), 10_118L, 1, 10_118L, null)),
-                10_118L, null, null, now, PaymentSource.PLATFORM_PAID, 118L));
+                List.of(new OrderLine("item-x", "Naan", Diet.VEG, null, null, List.of(), 10_000L, 1, 10_000L, null)),
+                10_000L, null, null, now, PaymentSource.PLATFORM_PAID, 118L));
         mongo.updateFirst(Query.query(Criteria.where("_id").is(order.getId())),
                 new Update().set("status", OrderStatus.DELIVERED), Order.class);
 
@@ -109,7 +109,7 @@ class PlatformAccountIT extends AbstractIntegrationTest {
 
         assertThat(statusOfAttempt()).isEqualTo(OnlinePaymentStatus.CAPTURED);
         assertThat(payments()).isEqualTo(1);
-                List<EarningsEntry> allEntries = earnings.findAll();
+        List<EarningsEntry> allEntries = earnings.findAll();
 
         EarningsEntry entry = allEntries.stream()
                 .filter(e -> e.getType() == EarningsEntryType.ONLINE_PAYMENT)
@@ -134,7 +134,7 @@ class PlatformAccountIT extends AbstractIntegrationTest {
         hook("/api/v1/webhooks/razorpay-platform", PLATFORM_WHSEC, BODY).andExpect(status().isOk());
         hook("/api/v1/webhooks/razorpay-platform", PLATFORM_WHSEC, BODY).andExpect(status().isOk());
 
-                assertThat(payments()).isEqualTo(1);
+        assertThat(payments()).isEqualTo(1);
 
         List<EarningsEntry> allEntries = earnings.findAll();
 
@@ -157,8 +157,8 @@ class PlatformAccountIT extends AbstractIntegrationTest {
     @Test
     void aHotelsOwnWebhookCannotConfirmAPlatformPayment() throws Exception {
         mongo.insert(new Document("hotelId", hotelId).append("provider", "razorpay").append("keyId", "rzp_test_own")
-                .append("keySecretEnc", secrets.encrypt("own-secret-123456"))
-                .append("webhookSecretEnc", secrets.encrypt("own-whsec-123456")).append("hookKey", "hk-own-1"),
+                        .append("keySecretEnc", secrets.encrypt("own-secret-123456"))
+                        .append("webhookSecretEnc", secrets.encrypt("own-whsec-123456")).append("hookKey", "hk-own-1"),
                 "paymentProviders");
 
         hook("/api/v1/webhooks/razorpay/hk-own-1", "own-whsec-123456", BODY).andExpect(status().isOk());
@@ -169,16 +169,16 @@ class PlatformAccountIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void ownKeysWinAndOtherwiseThePlatformAccountIsUsed() {
+    void theRestaurantsOwnKeysAreIgnoredAndThePlatformAccountIsAlwaysUsed() {
         assertThat(accounts.forHotel(hotelId).orElseThrow().platform()).isTrue();
         assertThat(accounts.forHotel(hotelId).orElseThrow().credentials().keyId()).isEqualTo("rzp_test_platform");
 
         mongo.insert(new Document("hotelId", hotelId).append("provider", "razorpay").append("keyId", "rzp_test_own")
-                .append("keySecretEnc", secrets.encrypt("own-secret-123456"))
-                .append("webhookSecretEnc", secrets.encrypt("own-whsec-123456")).append("hookKey", "hk-own-2"),
+                        .append("keySecretEnc", secrets.encrypt("own-secret-123456"))
+                        .append("webhookSecretEnc", secrets.encrypt("own-whsec-123456")).append("hookKey", "hk-own-2"),
                 "paymentProviders");
 
-        assertThat(accounts.forHotel(hotelId).orElseThrow().platform()).isFalse();
-        assertThat(accounts.forHotel(hotelId).orElseThrow().credentials().keyId()).isEqualTo("rzp_test_own");
+        assertThat(accounts.forHotel(hotelId).orElseThrow().platform()).isTrue();
+        assertThat(accounts.forHotel(hotelId).orElseThrow().credentials().keyId()).isEqualTo("rzp_test_platform");
     }
 }

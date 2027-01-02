@@ -17,18 +17,17 @@ import com.example.qrorder.common.error.ErrorCode;
 import com.example.qrorder.dining.model.DiningSession;
 import com.example.qrorder.dining.repository.DiningSessionRepository;
 import com.example.qrorder.dining.service.CustomerContext;
+import com.example.qrorder.ordering.model.Order;
 import com.example.qrorder.ordering.repository.OrderRepository;
 import com.example.qrorder.tenancy.context.TenantContext;
 import com.example.qrorder.tenancy.model.Permission;
 import com.example.qrorder.tenancy.service.HotelLookupService;
 import com.example.qrorder.billing.event.BillChanged;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
+
 import org.bson.Document;
 import com.example.qrorder.earnings.service.EarningsLedger;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,12 +63,13 @@ public class BillService {
     private final MongoTemplate mongo;
     private final EarningsLedger ledger;
     private final Clock clock;
+    private final boolean perGuest;
 
     public BillService(BillRepository bills, DiningSessionRepository sessions, OrderRepository orders,
                        HotelLookupService hotels, BillingSettingsService settings,
                        PaymentSettingsService paymentSettings, ObjectProvider<OrderReleaseService> releaser,
-                       ApplicationEventPublisher events,MongoTemplate mongo, EarningsLedger ledger, Clock clock,
-                       BillNumberService numbers) {
+                       ApplicationEventPublisher events, MongoTemplate mongo, EarningsLedger ledger, Clock clock,
+                       BillNumberService numbers, @Value("${app.billing.per-guest:false}") boolean perGuest) {
         this.bills = bills;
         this.sessions = sessions;
         this.orders = orders;
@@ -82,6 +82,7 @@ public class BillService {
         this.ledger = ledger;
         this.clock = clock;
         this.numbers = numbers;
+        this.perGuest = perGuest;
     }
 
     /** Staff view. Cashiers, waiters, managers and owners. */
@@ -95,7 +96,8 @@ public class BillService {
     public BillResponse forCustomer(CustomerContext customer) {
         DiningSession session = sessions.findByIdAndHotelId(customer.diningSessionId(), customer.hotelId())
                 .orElseThrow(() -> DomainException.notFound("Session"));
-        return view(session, current(session), false);
+        String guestKey = perGuest ? customer.customerSessionId() : Bill.TABLE;
+        return view(session, current(session, guestKey, perGuest ? customer.label(): null), false);
     }
 
     /** The session's bill as it is right now: re-derived while live, frozen once cleared. Used by payments. */
@@ -103,6 +105,42 @@ public class BillService {
         return current(session);
     }
 
+    public Bill currentBill(DiningSession session, String guestKey){
+        return current(session, guestKey, null);
+    }
+
+    public List<BillResponse> guestBillsForStaff(TenantContext tenant, String sessionId){
+        tenant.requireAnyPermission(Permission.TAKE_PAYMENT, Permission.DELIVER_ORDERS);
+        DiningSession session = load(tenant, sessionId);
+        List<BillResponse> views = new ArrayList<>();
+        for(Bill bill : guestBills(session)) {
+            views.add(view(session, bill, true));
+        }
+        return views;
+    }
+
+    public List<Bill> guestBills(DiningSession session) {
+        List<Order> all = orders.findByDiningSessionIdOrderByCreatedAtAscIdAsc(session.getId());
+        LinkedHashSet<String> keys = new LinkedHashSet<>(BillScope.guestKeys(all, perGuest));
+        for(Bill stored : bills.findAllByDiningSessionId(session.getId())){
+            keys.add(stored.getGuestKey());
+        }
+        List<Bill> result = new ArrayList<>();
+        for(String key : keys){
+            Bill bill = current(session, key, null);
+            if(!isEmpty(bill)){
+                result.add(bill);
+            }
+        }if(result.isEmpty()){
+            result.add(current(session));
+        }
+        result.sort(Comparator.comparing((Bill b) -> !Bill.TABLE.equals(b.getGuestKey())));
+        return result;
+    }
+
+    private static boolean isEmpty(Bill bill){
+        return bill.getLines().isEmpty() && bill.getPaidMinor() == 0 && bill.getOrdersBilled() == 0 && bill.getOrdersBilled() == 0;
+    }
     // ---------- discounts ----------
 
     public BillResponse addDiscount(TenantContext tenant, String sessionId, AddDiscountRequest request) {
@@ -178,14 +216,21 @@ public class BillService {
         return new DomainException(ErrorCode.VALIDATION_FAILED, message);
     }
 
-    private Bill current(DiningSession session) {
-        Bill existing = bills.findByDiningSessionId(session.getId()).orElse(null);
+    private Bill current(DiningSession session){
+        return current(session, Bill.TABLE, null);
+    }
+
+    private Bill current(DiningSession session, String guestKey, String guestLabel) {
+        Bill existing = bills.findByDiningSessionIdAndGuestKey(session.getId(), guestKey).orElse(null);
         if (!session.isActive() && existing != null) {
             return numbers.ensureNumber(existing); // the table was cleared: the bill is frozen
         }
+
+        List<Order> mine = BillScope.select(
+                orders.findByDiningSessionIdOrderByCreatedAtAscIdAsc(session.getId()), guestKey, perGuest        );
+
         BillCalculator.Computed computed = BillCalculator.compute(
-                orders.findByDiningSessionIdOrderByCreatedAtAscIdAsc(session.getId()),
-                paymentSettings.effective(session.getHotelId()).isPayBeforeFood());
+                mine,                paymentSettings.effective(session.getHotelId()).isPayBeforeFood());
         BillingSettings rates = settings.effective(session.getHotelId());
         BillMath.Breakdown breakdown = BillMath.compute(computed.subtotalMinor(),
                 existing == null ? List.of() : existing.getDiscounts(), rates.getTaxRateBps(),
@@ -200,8 +245,8 @@ public class BillService {
         if (existing != null && existing.matches(snapshot)) {
             return numbers.ensureNumber(existing);
         }
-        
-        Bill saved = store(session, snapshot);
+        String label = Bill.TABLE.equals(guestKey) ? null : (guestLabel != null ? guestLabel: BillScope.labelFor(mine));
+        Bill saved = store(session, guestKey, label, snapshot);
         ledger.syncBillComponents(existing, saved);
         return numbers.ensureNumber(saved);
     }
@@ -210,15 +255,16 @@ public class BillService {
      * Insert or update in one atomic step. The unique index on the session settles two first-time callers.
      * Discounts are never touched here. If one is added while this runs, the next read re-totals it.
      */
-    private Bill store(DiningSession session, BillSnapshot s) {
+    private Bill store(DiningSession session, String guestKey, String guestLabel, BillSnapshot s) {
         String currency = hotels.findCurrency(session.getHotelId())
                 .orElseThrow(() -> DomainException.notFound("Hotel"));
         for (int attempt = 0; ; attempt++) {
             try {
                 return mongo.findAndModify(
-                        Query.query(Criteria.where("diningSessionId").is(session.getId())),
+                        Query.query(Criteria.where("diningSessionId").is(session.getId()).and("guestKey").is(guestKey)),
                         new Update()
                                 .set("hotelId", session.getHotelId())
+                                .set("guestLabel", guestLabel)
                                 .set("tableId", session.getTableId())
                                 .set("tableNumber", session.getTableNumber())
                                 .set("currency", currency)
@@ -276,6 +322,6 @@ public class BillService {
                 Math.max(0, bill.getPaidMinor() - bill.getTotalMinor()), bill.getTaxName(),
                 bill.getTaxRateBps(), bill.isTaxInclusive(), bill.getServiceChargeBps(), discounts,
                 bill.getOrdersBilled(), bill.getOrdersInProgress(), bill.getOrdersInProgress() == 0,
-                bill.getRevision(), bill.getUpdatedAt());
+                bill.getRevision(), bill.getUpdatedAt(), bill.getGuestKey(), bill.getGuestLabel());
     }
 }

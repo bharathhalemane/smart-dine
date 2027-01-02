@@ -86,21 +86,29 @@ public class PaymentService {
         }
 
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            Bill bill = bills.currentBill(session);
-            long paid = bill.getPaidMinor();
-            long due = Math.max(0, bill.getTotalMinor() - paid);
-            long amount = request.amountMinor();
-            if (amount > due) {
-                throw DomainException.conflict("That is more than the amount due (" + money(due, bill) + ")");
-            }
-            if (!accepted.isPartialPaymentsAllowed() && amount != due) {
-                throw validation("This hotel only takes the full amount due (" + money(due, bill) + ") in one payment");
-            }
-
-            Payment payment = new Payment(tenant.hotelId(), sessionId, bill.getId(), request.method(), amount,
-                    clean(request.reference()), clean(request.note()), clean(request.payerLabel()), tenant.userId(),
-                    clock.instant(), idempotencyKey, requestHash, PaymentSource.DIRECT);
             try {
+                if (attempt > 0) {
+                    // an earlier try may have committed just before it reported a conflict
+                    Optional<Payment> landed = payments.findByDiningSessionIdAndIdempotencyKey(sessionId, idempotencyKey);
+                    if (landed.isPresent()) {
+                        return replay(landed.get(), requestHash);
+                    }
+                }
+                // reading the bill can itself collide with another request re-totalling it, so it is inside the retry
+                Bill bill = bills.currentBill(session);
+                long paid = bill.getPaidMinor();
+                long due = Math.max(0, bill.getTotalMinor() - paid);
+                long amount = request.amountMinor();
+                if (amount > due) {
+                    throw DomainException.conflict("That is more than the amount due (" + money(due, bill) + ")");
+                }
+                if (!accepted.isPartialPaymentsAllowed() && amount != due) {
+                    throw validation("This hotel only takes the full amount due (" + money(due, bill) + ") in one payment");
+                }
+
+                Payment payment = new Payment(tenant.hotelId(), sessionId, bill.getId(), request.method(), amount,
+                        clean(request.reference()), clean(request.note()), clean(request.payerLabel()), tenant.userId(),
+                        clock.instant(), idempotencyKey, requestHash, PaymentSource.DIRECT);
                 Payment saved = writer.record(payment, bill.getId(), paid);
                 releaser.releaseQuietly(session); // a payment may now cover orders that were being held
                 return new Recorded(receipt(saved), true);
@@ -185,7 +193,7 @@ public class PaymentService {
     }
 
     private PaymentReceipt receipt(Payment payment) {
-        Bill bill = billRepository.findByDiningSessionId(payment.getDiningSessionId()).orElseThrow();
+        Bill bill = billRepository.findById(payment.getBillId()).orElseThrow();
         return new PaymentReceipt(PaymentResponse.from(payment), bill.getCurrency(), bill.getTotalMinor(),
                 bill.getPaidMinor(), Math.max(0, bill.getTotalMinor() - bill.getPaidMinor()),
                 Math.max(0, bill.getPaidMinor() - bill.getTotalMinor()));

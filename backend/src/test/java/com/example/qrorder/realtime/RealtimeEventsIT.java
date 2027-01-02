@@ -340,7 +340,7 @@ class RealtimeEventsIT extends AbstractIntegrationTest {
         assertThat(billing.await("ORDER_PLACED", "AWAITING_PAYMENT")).as("cashier sees the held order").isNotNull();
         assertThat(kitchen.real()).as("the kitchen does not").isEmpty();
 
-        pay(15000);
+        pay(15118); // the soup plus the Rs 1.18 platform fee every bill carries
         Map<String, Object> released = kitchen.await("ORDER_CHANGED", "PENDING");
         assertThat(released).as("released to the kitchen").isNotNull();
         assertThat(released.get("from")).isEqualTo("AWAITING_PAYMENT");

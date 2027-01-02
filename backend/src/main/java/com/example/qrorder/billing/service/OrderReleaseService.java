@@ -51,13 +51,13 @@ public class OrderReleaseService {
         tenant.require(Permission.TAKE_PAYMENT);
         DiningSession session = sessions.findByIdAndHotelId(sessionId, tenant.hotelId())
                 .orElseThrow(() -> DomainException.notFound("Session"));
-        return release(session);
+        return releaseWithRetry(session);
     }
 
     /** After a payment, a cancellation or a discount. Never lets a problem here undo what just happened. */
     public int releaseQuietly(DiningSession session) {
         try {
-            return release(session);
+            return releaseWithRetry(session);
         } catch (RuntimeException e) {
             log.warn("Could not release paid orders for session {}", session.getId(), e);
             return 0;
@@ -66,6 +66,28 @@ public class OrderReleaseService {
 
     public int releaseForSession(String hotelId, String sessionId) {
         return sessions.findByIdAndHotelId(sessionId, hotelId).map(this::releaseQuietly).orElse(0);
+    }
+
+    /**
+     * Reading the bill re-totals it, which can collide with another request doing the same (a Mongo write conflict).
+     * Releasing is safe to repeat, so a collision is simply tried again instead of leaving an order stuck or giving a 500.
+     */
+    private int releaseWithRetry(DiningSession session) {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return release(session);
+            } catch (RuntimeException e) {
+                if (attempt >= 9 || !PaymentService.isTransient(e)) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(15L * (attempt + 1));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
     }
 
     public int release(DiningSession session) {

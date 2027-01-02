@@ -17,5 +17,5 @@ public record BillResponse(String id, String billNumber, String sessionId, Sessi
                            long paidMinor, long balanceMinor, long overpaidMinor, String taxName, int taxRateBps,
                            boolean taxInclusive, int serviceChargeBps, List<DiscountView> discounts,
                            int ordersBilled, int ordersInProgress, boolean complete, int revision,
-                           Instant updatedAt) {
+                           Instant updatedAt, String guestKey, String guestLabel) {
 }

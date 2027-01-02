@@ -6,32 +6,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.qrorder.support.AbstractIntegrationTest;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.MongoDBContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 
-/** Needs Docker running: MongoDBContainer starts a single-node replica set. */
-@Testcontainers
-@SpringBootTest
-@AutoConfigureMockMvc
-class ApplicationIT {
-
-    @Container
-    static final MongoDBContainer MONGO = new MongoDBContainer("mongo:7.0");
-
-    @DynamicPropertySource
-    static void mongoProps(DynamicPropertyRegistry registry) {
-        registry.add("spring.data.mongodb.uri", MONGO::getReplicaSetUrl);
-    }
+/**
+ * The bare application: health, default-deny security, trace ids and CORS. Needs Docker running.
+ * Uses the same setup as every other integration test (one shared Mongo container, test settings).
+ */
+class ApplicationIT extends AbstractIntegrationTest {
 
     @Autowired
     MockMvc mvc;

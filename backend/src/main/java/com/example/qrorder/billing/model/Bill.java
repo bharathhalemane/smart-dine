@@ -14,18 +14,24 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document("bills")
 @CompoundIndexes({
+        @CompoundIndex(name ="session_guest", def = "{'diningSessionId': 1, 'guestKey': 1}", unique = true),
         @CompoundIndex(name = "hotel_created", def = "{'hotelId': 1, 'createdAt': -1}"),
         @CompoundIndex(name = "hotel_billNumber", def = "{'hotelId': 1, 'billNumber': 1}", unique = true, partialFilter = "{'billNumber': {$type: 'string'}}")
 })
 public class Bill {
+
+    public static final String TABLE = "TABLE";
 
     @Id
     private String id;
 
     private String hotelId;
 
-    @Indexed(unique = true)
     private String diningSessionId;
+
+    private String guestKey;
+    private String guestLabel;
+
 
     private String tableId;
     private String tableNumber;
@@ -55,6 +61,8 @@ public class Bill {
     public String getId() { return id; }
     public String getHotelId() { return hotelId; }
     public String getDiningSessionId() { return diningSessionId; }
+    public String getGuestKey() { return guestKey; }
+    public String getGuestLabel() { return guestLabel; }
     public String getTableId() { return tableId; }
     public String getTableNumber() { return tableNumber; }
     public String getCurrency() { return currency; }

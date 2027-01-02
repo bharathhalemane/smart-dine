@@ -81,12 +81,18 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.DynamicPropertySource;
+import org.bson.Document;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+@TestPropertySource(properties = {
+        "app.payments.platform.razorpay.key-id=rzp_test_abc123XYZ",
+        "app.payments.platform.razorpay.key-secret=key-secret-123456",
+        "app.payments.platform.razorpay.webhook-secret=whsec-test-123456"})
 class OnlinePaymentIT extends AbstractIntegrationTest {
 
     private static final String PASSWORD = "correct-horse-battery";
@@ -155,7 +161,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
     String hotelId;
     String sessionId;
     String anita;
-    String hookPath;
+    final String hookPath = "/api/v1/webhooks/razorpay-platform";
     int keyCounter;
 
     @BeforeEach
@@ -180,6 +186,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         paymentSettings.deleteAll();
         providerConfigs.deleteAll();
         attempts.deleteAll();
+        mongo.remove(new Query(), "payoutAccounts");
         Instant now = Instant.now();
 
         hotelId = hotels.save(new Hotel("spice-garden", "Spice Garden", "x", null, "Asia/Kolkata", "INR", now)).getId();
@@ -201,7 +208,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
 
         paymentSettings.save(new PaymentSettings(hotelId, List.of(PaymentMethod.CASH, PaymentMethod.ONLINE), null,
                 null, true, "u", now));
-        hookPath = connectProvider();
+        activatePayoutAccount();
     }
 
     // ---------- helpers ----------
@@ -230,12 +237,15 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         return mvc.perform(request);
     }
 
-    private String connectProvider() throws Exception {
-        MvcResult result = call(put("/api/v1/hotels/" + hotelId + "/payments/provider"), "owner@example.com",
-                "{\"keyId\":\"%s\",\"keySecret\":\"%s\",\"webhookSecret\":\"%s\"}"
-                        .formatted(KEY_ID, KEY_SECRET, WEBHOOK_SECRET))
-                .andExpect(status().isOk()).andReturn();
-        return JsonPath.read(result.getResponse().getContentAsString(), "$.webhookPath");
+    /** Online payments are offered only to restaurants whose Razorpay Route account is active. */
+    private void activatePayoutAccount() {
+        mongo.remove(new Query(), "payoutAccounts");
+        mongo.insert(new Document("hotelId", hotelId)
+                .append("linkedAccountId", "acc_test_1")
+                .append("onboardingLinkedAccountId", "acc_test_1")
+                .append("routeProductId", "acc_prd_test_1")
+                .append("providerActivationStatus", "activated")
+                .append("onboardingStatus", "ACTIVATED"), "payoutAccounts");
     }
 
     private String newDiner() throws Exception {
@@ -307,50 +317,38 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         return bills.findByDiningSessionId(sessionId).map(Bill::getPaidMinor).orElse(0L);
     }
 
-    // ---------- the hotel connects its provider ----------
+    // ---------- online payments use the platform account ----------
 
     @Test
-    void theOwnerConnectsTheProviderAndSecretsAreNeverShownOrStoredInTheClear() throws Exception {
+    void aRestaurantCanNoLongerSaveItsOwnPaymentKeys() throws Exception {
         String url = "/api/v1/hotels/" + hotelId + "/payments/provider";
 
         call(get(url), "owner@example.com", null)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.configured").value(true))
-                .andExpect(jsonPath("$.keyId").value(KEY_ID))
-                .andExpect(jsonPath("$.provider").value("razorpay"))
-                .andExpect(jsonPath("$.keySecret").doesNotExist())
-                .andExpect(jsonPath("$.webhookSecret").doesNotExist());
-        assertThat(hookPath).startsWith("/api/v1/webhooks/razorpay/");
-
-        HotelPaymentProvider stored = providerConfigs.findByHotelId(hotelId).orElseThrow();
-        assertThat(stored.getKeySecretEnc()).isNotEqualTo(KEY_SECRET).doesNotContain(KEY_SECRET);
-        assertThat(stored.getWebhookSecretEnc()).doesNotContain(WEBHOOK_SECRET);
-
-        // saving again keeps the same webhook address
-        assertThat(connectProvider()).isEqualTo(hookPath);
-        assertThat(providerConfigs.count()).isEqualTo(1);
-
-        call(get(url), "manager@example.com", null).andExpect(status().isForbidden());
-        call(put(url), "manager@example.com",
-                "{\"keyId\":\"%s\",\"keySecret\":\"%s\",\"webhookSecret\":\"%s\"}".formatted(KEY_ID, KEY_SECRET, WEBHOOK_SECRET))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.configured").value(false));
         call(put(url), "owner@example.com",
-                "{\"keyId\":\"not-a-key\",\"keySecret\":\"%s\",\"webhookSecret\":\"%s\"}".formatted(KEY_SECRET, WEBHOOK_SECRET))
-                .andExpect(status().isBadRequest());
+                "{\"keyId\":\"%s\",\"keySecret\":\"%s\",\"webhookSecret\":\"%s\"}"
+                        .formatted(KEY_ID, KEY_SECRET, WEBHOOK_SECRET))
+                .andExpect(status().isConflict());
+        call(put(url), "manager@example.com",
+                "{\"keyId\":\"%s\",\"keySecret\":\"%s\",\"webhookSecret\":\"%s\"}"
+                        .formatted(KEY_ID, KEY_SECRET, WEBHOOK_SECRET))
+                .andExpect(status().isForbidden());
+        call(get(url), "manager@example.com", null).andExpect(status().isForbidden());
         call(get(url), null, null).andExpect(status().isUnauthorized());
+        assertThat(providerConfigs.count()).isZero();
     }
 
     @Test
-    void onlinePaymentsCannotBeSwitchedOnBeforeTheProviderIsConnected() throws Exception {
-        providerConfigs.deleteAll();
-        String url = "/api/v1/hotels/" + hotelId + "/payments/settings";
-        String body = "{\"enabledMethods\":[\"CASH\",\"ONLINE\"],\"partialPaymentsAllowed\":true}";
+    void onlinePaymentsAreOfferedOnlyOnceTheRestaurantsPayoutAccountIsActive() throws Exception {
+        mongo.remove(new Query(), "payoutAccounts");
 
-        call(put(url), "owner@example.com", body)
+        start(anita, nextKey(), "{}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Connect the payment provider before turning on online payments"));
+                .andExpect(jsonPath("$.detail").value("Online payments are not available for this restaurant right now"));
+        assertThat(attempts.count()).isZero();
 
-        connectProvider();
-        call(put(url), "owner@example.com", body).andExpect(status().isOk());
+        activatePayoutAccount();
+        start(anita, nextKey(), "{}").andExpect(status().isCreated());
     }
 
     // ---------- the diner starts a payment ----------
@@ -392,7 +390,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
                 null, false, "u", Instant.now()));
         start(anita, nextKey(), "{\"amountMinor\":10000}").andExpect(status().isBadRequest());
         start(anita, nextKey(), "{}").andExpect(status().isCreated());
-    } 
+    }
 
     @Test
     void startingTheSamePaymentTwiceGivesTheSameAttempt() throws Exception {
@@ -421,7 +419,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         paymentSettings.deleteAll(); // back to cash only
         start(anita, nextKey(), "{}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("This hotel does not take online payments"));
+                .andExpect(jsonPath("$.detail").value("Online payments are not available for this restaurant right now"));
         assertThat(attempts.count()).isZero();
     }
 
@@ -447,7 +445,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
         signedWebhook(body).andExpect(status().isOk()); // the provider delivers again
 
         assertThat(paidOnBill()).isEqualTo(27118);
-                List<Payment> recorded = payments.findAll();
+        List<Payment> recorded = payments.findAll();
         assertThat(recorded).hasSize(1);
 
         String localPaymentId = recorded.get(0).getId();
@@ -459,7 +457,7 @@ class OnlinePaymentIT extends AbstractIntegrationTest {
                         && localPaymentId.equals(entry.getPaymentId()))
                 .toList();
 
-        assertThat(captureEntries).isEmpty();
+        assertThat(captureEntries).hasSize(1);
         assertThat(recorded).hasSize(1);
         assertThat(recorded.get(0).getMethod()).isEqualTo(PaymentMethod.ONLINE);
         assertThat(recorded.get(0).getReference()).isEqualTo("pay_1");
